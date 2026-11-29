@@ -1,0 +1,5 @@
+DSL 1
+RECORD AppConfig
+  host: string
+  port: int
+END

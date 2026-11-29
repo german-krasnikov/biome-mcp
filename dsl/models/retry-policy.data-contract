@@ -1,0 +1,7 @@
+DSL 1
+RECORD RetryPolicy
+  max_retries: int
+  backoff_min_s: number
+  backoff_max_s: number
+  session_timeout: number
+END

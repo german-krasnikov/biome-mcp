@@ -31,7 +31,7 @@ _RESERVED_ARGS = frozenset({"on_error"})
 
 
 @dataclass(frozen=True, slots=True)
-class StepResult:
+class StepResult:  # dsl/models/step-result.data-contract
     step_id: str
     result: CommandResult
     resolved_args: dict[str, object] = field(default_factory=dict)

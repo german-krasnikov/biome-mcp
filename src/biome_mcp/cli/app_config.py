@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 @dataclass
-class AppConfig:
+class AppConfig:  # dsl/models/app-config.data-contract
     host: str = "localhost"
     port: int = 0
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 @dataclass(frozen=True)
-class AppProfile:
+class AppProfile:  # dsl/models/app-profile.data-contract
     app_name: str
     protocol: str = "tcp"
     default_port: int = 0

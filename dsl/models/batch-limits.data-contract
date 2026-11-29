@@ -1,0 +1,6 @@
+DSL 1
+RECORD BatchLimits
+  max_bytes: int
+  max_commands: int
+  max_json_depth: int
+END

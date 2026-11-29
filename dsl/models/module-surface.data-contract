@@ -1,0 +1,6 @@
+DSL 1
+RECORD ModuleSurface KEY module
+  module: string
+  bridge: string NULLABLE
+  exports: [string]
+END

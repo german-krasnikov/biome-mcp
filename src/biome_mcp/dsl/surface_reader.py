@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 @dataclass
-class ModuleSurface:
+class ModuleSurface:  # dsl/models/module-surface.data-contract
     module: str
     bridge: str | None = None
     exports: list[str] = field(default_factory=list)
