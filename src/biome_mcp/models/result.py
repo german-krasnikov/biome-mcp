@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from biome_mcp.models.resource_ref import ResourceRef
+
 
 class CommandStatus(StrEnum):  # dsl/models/command-status.data-contract
     OK = "ok"
@@ -24,6 +26,7 @@ class CommandResult:  # dsl/models/command-result.data-contract
     data: Any = None
     complete: bool = True
     error_code: str | None = None
+    resource_links: tuple[ResourceRef, ...] = ()
 
     @classmethod
     def ok(cls, text: str, data: Any = None) -> CommandResult:

@@ -1,0 +1,5 @@
+DSL 1
+RECORD ResourceRef
+  uri : text
+  name : text = ""
+  mime_type : text = ""
