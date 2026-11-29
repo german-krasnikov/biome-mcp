@@ -170,3 +170,124 @@ async def test_progress_callback_on_early_stop():
     doc = parse_batch("fail_cmd\nskipped_cmd")
     await BatchExecutor(handler, on_progress=Tracker()).run(doc)
     assert progress_log == [1]
+
+
+@pytest.mark.asyncio
+async def test_per_step_on_error_skip():
+    """Per-step on_error=skip: skip failed step, continue batch."""
+    async def handler(name: str, args: dict[str, object]) -> CommandResult:
+        if name == "fail_cmd":
+            return CommandResult.error("E_FAIL", "boom")
+        return CommandResult.ok("ok")
+
+    # on_error=skip on the failing step, batch default is STOP
+    doc = parse_batch("fail_cmd on_error=skip\nscene.inspect")
+    results = await BatchExecutor(handler).run(doc)
+    assert len(results) == 2
+    assert results[0].result.status.value == "failed"
+    assert results[1].result.text == "ok"
+
+
+@pytest.mark.asyncio
+async def test_per_step_on_error_retry():
+    """Per-step on_error=retry: retry once on failure."""
+    call_count = 0
+
+    async def handler(name: str, args: dict[str, object]) -> CommandResult:
+        nonlocal call_count
+        call_count += 1
+        if name == "flaky" and call_count == 1:
+            return CommandResult.error("E_FLAKY", "transient")
+        return CommandResult.ok("ok")
+
+    doc = parse_batch("flaky on_error=retry\nscene.inspect")
+    results = await BatchExecutor(handler).run(doc)
+    assert len(results) == 2
+    assert results[0].result.status.value == "ok"
+    assert call_count == 3  # flaky(fail) + flaky(ok) + scene.inspect
+
+
+@pytest.mark.asyncio
+async def test_per_step_on_error_retry_exhaust_falls_to_batch():
+    """Retry exhausted falls back to batch-level on_error."""
+    async def handler(name: str, args: dict[str, object]) -> CommandResult:
+        if name == "fail_cmd":
+            return CommandResult.error("E_FAIL", "boom")
+        return CommandResult.ok("ok")
+
+    # Batch default STOP → should stop after retry exhausted
+    doc = parse_batch("fail_cmd on_error=retry\nscene.inspect")
+    results = await BatchExecutor(handler).run(doc)
+    assert len(results) == 1
+    assert results[0].result.status.value == "failed"
+
+    # Batch default CONTINUE → should continue after retry exhausted
+    doc2 = parse_batch("fail_cmd on_error=retry\nscene.inspect")
+    results2 = await BatchExecutor(handler, on_error=OnError.CONTINUE).run(doc2)
+    assert len(results2) == 2
+
+
+@pytest.mark.asyncio
+async def test_batch_metrics_counts():
+    """BatchMetrics tracks ok/failed/skipped/retried counts."""
+    flaky_calls = 0
+
+    async def handler(name: str, args: dict[str, object]) -> CommandResult:
+        nonlocal flaky_calls
+        if name == "fail_cmd":
+            return CommandResult.error("E_FAIL", "boom")
+        if name == "flaky":
+            flaky_calls += 1
+            if flaky_calls == 1:
+                return CommandResult.error("E_FLAKY", "transient")
+        return CommandResult.ok("ok")
+
+    doc = parse_batch(
+        "fail_cmd on_error=skip\nflaky on_error=retry\nscene.inspect"
+    )
+    exec_ = BatchExecutor(handler, on_error=OnError.CONTINUE)
+    await exec_.run(doc)
+    m = exec_.last_metrics
+    assert m is not None
+    assert m.total_steps == 3
+    assert m.ok_steps == 2
+    assert m.failed_steps == 1
+    assert m.skipped_steps == 1
+    assert m.retried_steps == 1
+
+
+@pytest.mark.asyncio
+async def test_batch_metrics_round_trips_saved():
+    """round_trips_saved = max(0, total_steps - 1)."""
+    handler = await _make_handler({
+        "a": CommandResult.ok("ok"),
+        "b": CommandResult.ok("ok"),
+        "c": CommandResult.ok("ok"),
+    })
+    doc = parse_batch("a\nb\nc")
+    exec_ = BatchExecutor(handler)
+    await exec_.run(doc)
+    m = exec_.last_metrics
+    assert m is not None
+    assert m.round_trips_saved == 2
+
+    # Single step
+    doc1 = parse_batch("a")
+    exec2 = BatchExecutor(handler)
+    await exec2.run(doc1)
+    assert exec2.last_metrics.round_trips_saved == 0
+
+
+@pytest.mark.asyncio
+async def test_on_error_arg_not_passed_to_handler():
+    """on_error reserved arg is stripped before reaching handler."""
+    received_args: dict[str, object] = {}
+
+    async def handler(name: str, args: dict[str, object]) -> CommandResult:
+        received_args.update(args)
+        return CommandResult.ok("ok")
+
+    doc = parse_batch("cmd on_error=skip foo=bar")
+    await BatchExecutor(handler).run(doc)
+    assert "on_error" not in received_args
+    assert received_args["foo"] == "bar"

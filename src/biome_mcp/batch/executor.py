@@ -26,11 +26,28 @@ class OnError(StrEnum):  # dsl/models/on-error.data-contract
     CONTINUE = "continue"
 
 
+_STEP_ON_ERROR = frozenset({"skip", "retry"})
+_RESERVED_ARGS = frozenset({"on_error"})
+
+
 @dataclass(frozen=True, slots=True)
 class StepResult:
     step_id: str
     result: CommandResult
     resolved_args: dict[str, object] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class BatchMetrics:  # dsl/models/batch-metrics.data-contract
+    total_steps: int
+    ok_steps: int
+    failed_steps: int
+    skipped_steps: int
+    retried_steps: int
+
+    @property
+    def round_trips_saved(self) -> int:
+        return max(0, self.total_steps - 1)
 
 
 def resolve_ref(
@@ -52,15 +69,20 @@ def resolve_ref(
 
 def _resolve_args(
     cmd: ParsedCommand, ctx: Mapping[str, Any],
-) -> dict[str, object]:
+) -> tuple[dict[str, object], dict[str, str]]:
+    """Return (handler_args, reserved_args)."""
     resolved: dict[str, object] = {}
+    reserved: dict[str, str] = {}
     for arg in cmd.args:
+        if arg.key in _RESERVED_ARGS:
+            reserved[arg.key] = str(arg.value)
+            continue
         if arg.kind == LexicalKind.REF:
             ref: StepRef = arg.value
             resolved[arg.key] = resolve_ref(ref.step_id, ref.field, ctx)
         else:
             resolved[arg.key] = arg.value
-    return resolved
+    return resolved, reserved
 
 
 class BatchExecutor:
@@ -74,14 +96,33 @@ class BatchExecutor:
         self._handler = handler
         self._on_error = on_error
         self._on_progress = on_progress
+        self._last_metrics: BatchMetrics | None = None
+
+    @property
+    def last_metrics(self) -> BatchMetrics | None:
+        return self._last_metrics
 
     async def run(self, doc: BatchDocument) -> list[StepResult]:
         ctx: dict[str, Any] = {}
         results: list[StepResult] = []
         total = len(doc.commands)
+        ok = failed = skipped = retried = 0
         for cmd in doc.commands:
-            resolved = _resolve_args(cmd, ctx)
+            resolved, reserved = _resolve_args(cmd, ctx)
+            step_on_error = reserved.get("on_error")
             result = await self._handler(cmd.name, resolved)
+            retried_this = False
+            if result.status != CommandStatus.OK and step_on_error == "retry":
+                retried += 1
+                retried_this = True
+                result = await self._handler(cmd.name, resolved)
+            is_failed = result.status != CommandStatus.OK
+            if is_failed:
+                failed += 1
+                if step_on_error == "skip":
+                    skipped += 1
+            else:
+                ok += 1
             ctx[cmd.step_id] = result.data
             step_result = StepResult(
                 step_id=cmd.step_id, result=result, resolved_args=resolved,
@@ -91,6 +132,17 @@ class BatchExecutor:
                 await self._on_progress.on_step(
                     len(results), total, cmd.step_id, result,
                 )
-            if result.status != CommandStatus.OK and self._on_error == OnError.STOP:
-                break
+            if is_failed:
+                # skip → always continue; retry succeeded → continue
+                # retry exhausted or no override → use batch default
+                if step_on_error == "skip":
+                    continue
+                if retried_this and not is_failed:
+                    continue  # pragma: no cover — already handled by ok branch
+                if self._on_error == OnError.STOP:
+                    break
+        self._last_metrics = BatchMetrics(
+            total_steps=total, ok_steps=ok, failed_steps=failed,
+            skipped_steps=skipped, retried_steps=retried,
+        )
         return results

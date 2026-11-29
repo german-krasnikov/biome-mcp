@@ -1,7 +1,7 @@
 """Batch parsing and execution."""
 
 from biome_mcp.batch.executor import (
-    BatchExecutor, OnError, ProgressCallback, StepResult, resolve_ref,
+    BatchExecutor, BatchMetrics, OnError, ProgressCallback, StepResult, resolve_ref,
 )
 from biome_mcp.batch.model import (
     BatchDocument,
@@ -14,7 +14,7 @@ from biome_mcp.batch.model import (
 from biome_mcp.batch.parser import parse_batch
 
 __all__ = [
-    "BatchDocument", "BatchExecutor", "BatchLimits", "LexicalKind",
-    "OnError", "ParsedArg", "ParsedCommand", "StepRef", "StepResult",
-    "parse_batch", "resolve_ref",
+    "BatchDocument", "BatchExecutor", "BatchLimits", "BatchMetrics",
+    "LexicalKind", "OnError", "ParsedArg", "ParsedCommand", "StepRef",
+    "StepResult", "parse_batch", "resolve_ref",
 ]
