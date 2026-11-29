@@ -18,12 +18,14 @@ from biome_mcp.batch.model import (
     LexicalKind,
     ParsedArg,
     ParsedCommand,
+    StepRef,
 )
 from biome_mcp.errors import BiomeError, ErrorCode
 
 _NUMBER_RE = re.compile(r"-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?")
 _BARE_FORBIDDEN_RE = re.compile(r'[\s"\'\[\]{}\x00-\x1f;|`]|&&|\$\(')
 _AUTO_LABEL_RE = re.compile(r"s(\d+)")
+_REF_RE = re.compile(r"^\$([A-Za-z_][A-Za-z0-9_.]*)(?:\.([A-Za-z_][A-Za-z0-9_]*))?$")
 
 
 _DEFAULT_LIMITS = BatchLimits()
@@ -83,6 +85,13 @@ def _parse_line(stripped: str, line_no: int, ordinal: int) -> ParsedCommand:
 
 
 def _classify_value(token: str) -> tuple[LexicalKind, Any]:
+    if token.startswith("$"):
+        m = _REF_RE.match(token)
+        if m:
+            parts = token[1:].split(".", 1)
+            step_id = parts[0]
+            field = parts[1] if len(parts) > 1 else None
+            return LexicalKind.REF, StepRef(step_id=step_id, field=field)
     if token == "true":
         return LexicalKind.BOOLEAN, True
     if token == "false":

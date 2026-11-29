@@ -1,7 +1,13 @@
 """S2, S3, S6: codegen tests."""
 from __future__ import annotations
 
-from biome_mcp.dsl.codegen import gen_descriptors, gen_help_text, gen_schema_init
+from biome_mcp.dsl.codegen import (
+    gen_client_stubs_py,
+    gen_client_stubs_ts,
+    gen_descriptors,
+    gen_help_text,
+    gen_schema_init,
+)
 from biome_mcp.dsl.parser import parse_tools
 from biome_mcp.schema_registry import SchemaRegistry
 
@@ -109,6 +115,42 @@ def test_escape_double_quotes_in_summary() -> None:
     assert 'Say "hello"' in desc
     compiled = compile(desc, "<test>", "exec")
     assert compiled is not None
+
+
+def test_client_stubs_py_signature() -> None:
+    out = gen_client_stubs_py(_tools())
+    assert "async def scene_inspect(" in out
+    assert "path: str" in out
+    assert "depth: int = 3" in out
+    assert "-> CommandResult" in out
+    assert '"""Inspect scene hierarchy."""' in out
+
+
+def test_client_stubs_py_compilable() -> None:
+    code = gen_client_stubs_py(_tools())
+    compiled = compile(code, "<stubs>", "exec")
+    assert compiled is not None
+
+
+def test_client_stubs_py_write_effect() -> None:
+    out = gen_client_stubs_py(_tools())
+    assert "async def scene_set_active(" in out
+    assert "active: bool" in out
+
+
+def test_client_stubs_ts_signature() -> None:
+    out = gen_client_stubs_ts(_tools())
+    assert "scene_inspect(" in out
+    assert "path: string" in out
+    assert "depth?: number" in out
+    assert "Promise<CommandResult>" in out
+    assert "/** Inspect scene hierarchy. */" in out
+
+
+def test_client_stubs_ts_write_tool() -> None:
+    out = gen_client_stubs_ts(_tools())
+    assert "scene_set_active(" in out
+    assert "active: boolean" in out
 
 
 def test_descriptors_importable(tmp_path) -> None:

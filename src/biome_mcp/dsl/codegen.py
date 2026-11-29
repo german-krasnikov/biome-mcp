@@ -12,6 +12,10 @@ _JSON_TYPE = {
     "str": "string", "int": "integer", "float": "number",
     "bool": "boolean", "list": "array",
 }
+_TS_TYPE = {
+    "str": "string", "int": "number", "float": "number",
+    "bool": "boolean", "list": "any[]",
+}
 
 
 def _const_name(tool_name: str) -> str:
@@ -91,6 +95,61 @@ def _json_properties(params: list[ParamDecl]) -> str:
         entry = f'"{p.name}": {{"type": "{jtype}", "description": {desc_json}}}'
         parts.append(entry)
     return "{" + ", ".join(parts) + "}"
+
+
+def gen_client_stubs_py(tools: list[ToolDecl]) -> str:
+    lines = [
+        '"""Generated typed client stubs — DO NOT EDIT."""',
+        "from __future__ import annotations",
+        "from typing import Any",
+        "from biome_mcp.models.result import CommandResult",
+        "",
+    ]
+    for t in tools:
+        fn_name = t.name.replace(".", "_")
+        params = _stub_params_py(t.params)
+        lines.append(f"async def {fn_name}({params}) -> CommandResult:")
+        lines.append(f'    """{t.summary}."""')
+        lines.append("    ...")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _stub_params_py(params: list[ParamDecl]) -> str:
+    parts = ["*"]
+    for p in params:
+        py_type = _PY_TYPE[p.param_type]
+        if p.required:
+            parts.append(f"{p.name}: {py_type}")
+        else:
+            default = _coerce_default(p) if p.default is not None else "None"
+            parts.append(f"{p.name}: {py_type} = {default}")
+    return ", ".join(parts)
+
+
+def gen_client_stubs_ts(tools: list[ToolDecl]) -> str:
+    lines = [
+        "// Generated typed client stubs — DO NOT EDIT.",
+        "",
+        "interface CommandResult { status: string; text: string; data?: any; }",
+        "",
+    ]
+    for t in tools:
+        fn_name = t.name.replace(".", "_")
+        params = _stub_params_ts(t.params)
+        lines.append(f"/** {t.summary}. */")
+        lines.append(f"declare function {fn_name}(args: {{ {params} }}): Promise<CommandResult>;")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _stub_params_ts(params: list[ParamDecl]) -> str:
+    parts = []
+    for p in params:
+        ts_type = _TS_TYPE[p.param_type]
+        opt = "" if p.required else "?"
+        parts.append(f"{p.name}{opt}: {ts_type}")
+    return "; ".join(parts)
 
 
 def gen_help_text(tools: list[ToolDecl]) -> str:

@@ -27,11 +27,12 @@ src/biome_mcp/
 │   └── result.py            # CommandResult — Ok/Failed/Cancelled/TimedOut/Unknown
 ├── registry.py              # CommandDescriptor store + handler factory
 ├── executor.py              # validate → guard → execute → format (единый путь)
+├── guards.py                # GuardProvider protocol, RequiresGuard, run_guards
 ├── batch/
 │   ├── lexer.py             # Batch DSL tokenizer (from Browser, typed)
-│   ├── parser.py            # Batch DSL parser (from Browser)
+│   ├── parser.py            # Batch DSL parser (from Browser) + $ref syntax
 │   ├── planner.py           # Batch plan validator (from Browser)
-│   └── executor.py          # Sequential + native batch execution
+│   └── executor.py          # BatchExecutor with StepContext variable binding
 ├── plugins/
 │   ├── loader.py            # Plugin discovery + lifecycle (from Browser)
 │   └── manifest.py          # Plugin manifest validation
@@ -55,7 +56,7 @@ src/biome_mcp/
 │   └── resolver.py          # ConnectionResolver: flag→env→config→port_file→default
 ├── dsl/                     # Stage 5 (Phase 2)
 │   ├── parser.py            # Parse TOOL blocks from .biome source
-│   ├── codegen.py           # Generate descriptors, schema init, help text
+│   ├── codegen.py           # Generate descriptors, schema init, help, client stubs
 │   └── lock.py              # Content-lock SHA256 verification
 ├── transport/
 │   ├── base.py              # Transport interface (connect, send, close)
@@ -149,15 +150,48 @@ class Transport(Protocol):
     def connected(self) -> bool: ...
 ```
 
-### GuardProvider (facts injection)
+### GuardProvider (pre-call access control)
 
 ```python
 class GuardProvider(Protocol):
-    async def check(self, cmd: CommandDescriptor, args: dict) -> GuardResult: ...
+    async def check(self, descriptor: CommandDescriptor, args: dict) -> GuardResult: ...
+
+class RequiresGuard:
+    """Enforces descriptor.requires against active capabilities."""
+    def __init__(self, capabilities: frozenset[str]): ...
+
+async def run_guards(guards, descriptor, args) -> GuardResult: ...
 ```
 
+Built-in: `RequiresGuard` checks `descriptor.requires` against active capabilities.
 Unity provides: `compile_errors`, `play_mode`, `domain_reload`.
 Browser provides: `page_loading`, `navigation`, `cdp_disconnected`.
+
+### BatchExecutor (variable binding)
+
+```python
+class BatchExecutor:
+    async def run(self, doc: BatchDocument) -> list[StepResult]: ...
+```
+
+Batch DSL supports `$step_id` and `$step_id.field` refs for chaining:
+```
+info: get_info
+use_info target=$info.name count=$info.id
+```
+
+`StepContext` captures each step's `result.data`, resolves refs before dispatch.
+Eliminates LLM round-trips for multi-step flows.
+
+### Client Stubs (Code Mode support)
+
+```python
+gen_client_stubs_py(tools) -> str   # async def scene_inspect(*, path: str) -> CommandResult
+gen_client_stubs_ts(tools) -> str   # declare function scene_inspect(args: {...}): Promise<CommandResult>
+```
+
+Generated from `ToolDecl` by DSL codegen. LLMs write code against stubs.
+biome-mcp generates stubs, never executes the code — sandbox is adapter concern.
 
 ## Facts Injection Pattern
 

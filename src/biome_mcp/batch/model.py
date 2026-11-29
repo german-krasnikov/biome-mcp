@@ -7,13 +7,20 @@ from enum import StrEnum
 from typing import Any
 
 
-class LexicalKind(StrEnum):
+class LexicalKind(StrEnum):  # dsl/models/lexical-kind.data-contract
     BARE = "bare"
     QUOTED = "quoted"
     BOOLEAN = "boolean"
     NULL = "null"
     NUMBER = "number"
     JSON_LITERAL = "json_literal"
+    REF = "ref"
+
+
+@dataclass(frozen=True, slots=True)
+class StepRef:  # dsl/models/step-ref.data-contract
+    step_id: str
+    field: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

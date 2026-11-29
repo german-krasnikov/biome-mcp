@@ -1,0 +1,4 @@
+DSL 1
+RECORD StepRef
+  step_id : text
+  field : optional<text>

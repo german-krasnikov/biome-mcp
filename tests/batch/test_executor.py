@@ -1,0 +1,136 @@
+"""Batch executor tests — variable binding via StepContext."""
+
+from __future__ import annotations
+
+import pytest
+
+from biome_mcp.batch.executor import (
+    BatchExecutor,
+    OnError,
+    resolve_ref,
+)
+from biome_mcp.batch.parser import parse_batch
+from biome_mcp.errors import BiomeError
+from biome_mcp.models.result import CommandResult
+
+
+async def _make_handler(results: dict[str, CommandResult]):
+    """Create a fake handler that returns pre-defined results by command name."""
+    async def handler(name: str, args: dict[str, object]) -> CommandResult:
+        if name not in results:
+            return CommandResult.error("E_NOT_FOUND", f"unknown: {name}")
+        return results[name]
+    return handler
+
+
+@pytest.mark.asyncio
+async def test_simple_sequence():
+    handler = await _make_handler({
+        "scene.inspect": CommandResult.ok("42 objects", data={"count": 42}),
+        "scene.create": CommandResult.ok("created"),
+    })
+    doc = parse_batch("scene.inspect path=/Game\nscene.create name=obj")
+    results = await BatchExecutor(handler).run(doc)
+    assert len(results) == 2
+    assert results[0].result.text == "42 objects"
+    assert results[1].result.text == "created"
+
+
+@pytest.mark.asyncio
+async def test_variable_binding_full_ref():
+    """$step_id resolves to entire result.data."""
+    handler = await _make_handler({
+        "get_config": CommandResult.ok("got", data={"port": 8080, "host": "localhost"}),
+        "use_config": CommandResult.ok("used"),
+    })
+    doc = parse_batch("step1: get_config\nuse_config cfg=$step1")
+    exec = BatchExecutor(handler)
+    results = await exec.run(doc)
+    assert results[1].resolved_args["cfg"] == {"port": 8080, "host": "localhost"}
+
+
+@pytest.mark.asyncio
+async def test_variable_binding_field_ref():
+    """$step_id.field resolves to result.data[field]."""
+    handler = await _make_handler({
+        "get_info": CommandResult.ok("got", data={"name": "Player", "id": 7}),
+        "use_info": CommandResult.ok("used"),
+    })
+    doc = parse_batch("info: get_info\nuse_info target=$info.name count=$info.id")
+    exec = BatchExecutor(handler)
+    results = await exec.run(doc)
+    assert results[1].resolved_args["target"] == "Player"
+    assert results[1].resolved_args["count"] == 7
+
+
+@pytest.mark.asyncio
+async def test_stop_on_error_default():
+    """Default on_error=stop: abort after first failure."""
+    call_count = 0
+    async def handler(name: str, args: dict[str, object]) -> CommandResult:
+        nonlocal call_count
+        call_count += 1
+        if name == "fail_cmd":
+            return CommandResult.error("E_FAIL", "boom")
+        return CommandResult.ok("ok")
+
+    doc = parse_batch("fail_cmd\nscene.inspect")
+    results = await BatchExecutor(handler).run(doc)
+    assert len(results) == 1
+    assert call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_continue_on_error():
+    """on_error=continue: execute all steps despite failures."""
+    async def handler(name: str, args: dict[str, object]) -> CommandResult:
+        if name == "fail_cmd":
+            return CommandResult.error("E_FAIL", "boom")
+        return CommandResult.ok("ok")
+
+    doc = parse_batch("fail_cmd\nscene.inspect")
+    results = await BatchExecutor(handler, on_error=OnError.CONTINUE).run(doc)
+    assert len(results) == 2
+
+
+@pytest.mark.asyncio
+async def test_ref_to_missing_step_raises():
+    """Reference to non-existent step_id raises BiomeError."""
+    handler = await _make_handler({"cmd": CommandResult.ok("ok")})
+    doc = parse_batch("cmd val=$nonexistent.field")
+    with pytest.raises(BiomeError):
+        await BatchExecutor(handler).run(doc)
+
+
+@pytest.mark.asyncio
+async def test_ref_to_missing_field_raises():
+    """Reference to missing field in data raises BiomeError."""
+    handler = await _make_handler({
+        "get": CommandResult.ok("ok", data={"a": 1}),
+        "use": CommandResult.ok("ok"),
+    })
+    doc = parse_batch("s: get\nuse val=$s.nonexistent")
+    with pytest.raises(BiomeError):
+        await BatchExecutor(handler).run(doc)
+
+
+@pytest.mark.asyncio
+async def test_ref_to_none_data_raises():
+    """Reference to step with data=None raises BiomeError."""
+    handler = await _make_handler({
+        "get": CommandResult.ok("ok"),  # data=None
+        "use": CommandResult.ok("ok"),
+    })
+    doc = parse_batch("s: get\nuse val=$s.field")
+    with pytest.raises(BiomeError):
+        await BatchExecutor(handler).run(doc)
+
+
+def test_resolve_ref_simple():
+    ctx = {"s1": {"name": "Player"}}
+    assert resolve_ref("s1", "name", ctx) == "Player"
+
+
+def test_resolve_ref_whole():
+    ctx = {"s1": {"a": 1, "b": 2}}
+    assert resolve_ref("s1", None, ctx) == {"a": 1, "b": 2}

@@ -64,3 +64,19 @@ def test_parse_quoted_string():
 def test_parse_json_literal():
     doc = parse_batch('test.cmd data={"key":"val"}')
     assert doc.commands[0].args[0].value == {"key": "val"}
+
+
+def test_parse_ref_full():
+    from biome_mcp.batch.model import StepRef
+    doc = parse_batch("s: get_config\nuse_config cfg=$s")
+    arg = doc.commands[1].args[0]
+    assert arg.kind.value == "ref"
+    assert arg.value == StepRef(step_id="s", field=None)
+
+
+def test_parse_ref_with_field():
+    from biome_mcp.batch.model import StepRef
+    doc = parse_batch("s: get_config\nuse_config port=$s.port")
+    arg = doc.commands[1].args[0]
+    assert arg.kind.value == "ref"
+    assert arg.value == StepRef(step_id="s", field="port")

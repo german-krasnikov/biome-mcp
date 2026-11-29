@@ -1,2 +1,2 @@
 DSL 1
-ENUM LexicalKind bare|quoted|boolean|null|number|json_literal
+ENUM LexicalKind bare|quoted|boolean|null|number|json_literal|ref

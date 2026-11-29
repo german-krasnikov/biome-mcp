@@ -1,0 +1,4 @@
+DSL 1
+RECORD GuardResult
+  allowed : bool
+  reason : text = ""
