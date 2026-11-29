@@ -60,8 +60,11 @@ src/biome_mcp/
 │   └── lock.py              # Content-lock SHA256 verification
 ├── mcp/                     # MCP SDK integration (only subpackage importing mcp)
 │   ├── __init__.py          # Context, ToolError re-exports
-│   ├── compose.py           # CompactMCP, descriptor_to_annotations bridge
-│   ├── cache.py             # CacheHint TypedDict for CacheableResult
+│   ├── compose.py           # CompactMCP, descriptor_to_annotations, ETag short-circuit
+│   ├── catalog.py           # generate_catalog() — compact tool catalog
+│   ├── cache.py             # CacheHint, ETagStore for result caching
+│   ├── skills.py            # MCP Prompts + Resources (batch_guide, namespace_guide, catalog)
+│   ├── task_bridge.py       # BatchProgressReporter → TaskStatusNotification
 │   └── server.py            # Multi-mode runner (stdio/http/sse)
 ├── transport/
 │   ├── base.py              # Transport interface (connect, send, close)
