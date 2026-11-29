@@ -134,3 +134,39 @@ def test_resolve_ref_simple():
 def test_resolve_ref_whole():
     ctx = {"s1": {"a": 1, "b": 2}}
     assert resolve_ref("s1", None, ctx) == {"a": 1, "b": 2}
+
+
+@pytest.mark.asyncio
+async def test_progress_callback():
+    """ProgressCallback fires after each step with correct step/total."""
+    progress_log: list[tuple[int, int, str]] = []
+
+    class Tracker:
+        async def on_step(self, step, total, step_id, result):
+            progress_log.append((step, total, step_id))
+
+    handler = await _make_handler({
+        "cmd_a": CommandResult.ok("a"),
+        "cmd_b": CommandResult.ok("b"),
+        "cmd_c": CommandResult.ok("c"),
+    })
+    doc = parse_batch("cmd_a\ncmd_b\ncmd_c")
+    await BatchExecutor(handler, on_progress=Tracker()).run(doc)
+    assert progress_log == [(1, 3, "s1"), (2, 3, "s2"), (3, 3, "s3")]
+
+
+@pytest.mark.asyncio
+async def test_progress_callback_on_early_stop():
+    """Progress fires for executed steps only, not skipped ones."""
+    progress_log: list[int] = []
+
+    class Tracker:
+        async def on_step(self, step, total, step_id, result):
+            progress_log.append(step)
+
+    async def handler(name, args):
+        return CommandResult.error("E", "fail")
+
+    doc = parse_batch("fail_cmd\nskipped_cmd")
+    await BatchExecutor(handler, on_progress=Tracker()).run(doc)
+    assert progress_log == [1]

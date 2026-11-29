@@ -32,7 +32,7 @@ src/biome_mcp/
 │   ├── lexer.py             # Batch DSL tokenizer (from Browser, typed)
 │   ├── parser.py            # Batch DSL parser (from Browser) + $ref syntax
 │   ├── planner.py           # Batch plan validator (from Browser)
-│   └── executor.py          # BatchExecutor with StepContext variable binding
+│   └── executor.py          # BatchExecutor with StepContext + ProgressCallback
 ├── plugins/
 │   ├── loader.py            # Plugin discovery + lifecycle (from Browser)
 │   └── manifest.py          # Plugin manifest validation
@@ -58,6 +58,11 @@ src/biome_mcp/
 │   ├── parser.py            # Parse TOOL blocks from .biome source
 │   ├── codegen.py           # Generate descriptors, schema init, help, client stubs
 │   └── lock.py              # Content-lock SHA256 verification
+├── mcp/                     # MCP SDK integration (only subpackage importing mcp)
+│   ├── __init__.py          # Context, ToolError re-exports
+│   ├── compose.py           # CompactMCP, descriptor_to_annotations bridge
+│   ├── cache.py             # CacheHint TypedDict for CacheableResult
+│   └── server.py            # Multi-mode runner (stdio/http/sse)
 ├── transport/
 │   ├── base.py              # Transport interface (connect, send, close)
 │   ├── tcp.py               # TCP framing + heartbeat (from Unity)
@@ -238,8 +243,24 @@ Architect проектирует каждый Stage отдельно. План �
 
 ## Review Checklist (для Reviewer)
 
-- [ ] Engine-agnostic boundary: no engine imports in `src/biome_mcp/`
+- [ ] Engine-agnostic boundary: no engine imports in `src/biome_mcp/` (except `mcp/`)
 - [ ] TDD compliance: test exists before implementation
 - [ ] Content lock: generated files match DSL source
 - [ ] CommandResult used consistently (no raw dicts/tuples)
 - [ ] Plain text default for all renderers
+
+## MCP Roadmap Alignment (SDK 1.30.0, spec 2027-03-30)
+
+| Roadmap Priority | Status in biome-mcp | Details |
+|-----------------|---------------------|---------|
+| P1: Tasks & Events | PARTIAL | ProgressCallback in BatchExecutor; full lifecycle deferred (SDK lacks server dispatch) |
+| P2: Transport & Caching | DONE | CacheHint TypedDict; multi-mode server runner (stdio/http/sse); ETags deferred |
+| P3: Auth & Identity | SKIP (P13) | No consumer; DPoP/agent identity are adapter concerns |
+| P4: ToolAnnotations | DONE | descriptor_to_annotations() bridges CommandEffect → MCP hints |
+| P4: Discovery | SKIP (P13) | No consumer for progressive discovery |
+| P4: structured_output | DONE | No longer hardcoded False; opt-in per tool |
+| P5: SDK DX | N/A | Extension contract is SDK-level concern |
+
+**Boundary rule (P25):** MCP protocol types stay in `mcp/` subpackage.
+Core models (`CommandResult`, `CommandDescriptor`) never import `mcp`.
+Bridge functions convert at the boundary.

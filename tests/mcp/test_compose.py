@@ -8,11 +8,13 @@ from mcp.server.mcpserver.exceptions import ToolError
 from biome_mcp.mcp.compose import (
     CompactMCP,
     apply_schema_hooks,
+    descriptor_to_annotations,
     forbid_extra_properties,
     inject_descriptions,
     inject_extras,
     strip_titles,
 )
+from biome_mcp.models.descriptor import CommandDescriptor, CommandEffect
 
 
 def test_strip_titles():
@@ -93,13 +95,13 @@ async def test_compact_mcp_add_tool_applies_hooks():
 
 
 @pytest.mark.anyio
-async def test_compact_mcp_structured_output_always_false():
+async def test_compact_mcp_structured_output_default_false():
     server = CompactMCP("test")
 
     def my_tool(x: str) -> str:
         return x
 
-    server.add_tool(my_tool, structured_output=True)
+    server.add_tool(my_tool)
     tool = server._tool_manager._tools["my_tool"]
     assert tool.output_schema is None
 
@@ -152,3 +154,41 @@ def test_auto_title():
     server.add_tool(find_objects)
     tool = server._tool_manager._tools["find_objects"]
     assert tool.title == "Find Objects"
+
+
+# --- ToolAnnotations bridge ---
+
+
+@pytest.mark.parametrize("effect,blast,expect", [
+    (CommandEffect.READ, 0, {"read_only_hint": True, "destructive_hint": False,
+                              "idempotent_hint": False, "open_world_hint": False}),
+    (CommandEffect.WRITE, 0, {"read_only_hint": False, "destructive_hint": False,
+                               "idempotent_hint": False, "open_world_hint": False}),
+    (CommandEffect.WRITE, 2, {"read_only_hint": False, "destructive_hint": True,
+                               "idempotent_hint": False, "open_world_hint": True}),
+    (CommandEffect.IDEMPOTENT_WRITE, 0, {"read_only_hint": False, "destructive_hint": False,
+                                          "idempotent_hint": True, "open_world_hint": False}),
+    (CommandEffect.IDEMPOTENT_WRITE, 1, {"read_only_hint": False, "destructive_hint": True,
+                                          "idempotent_hint": True, "open_world_hint": False}),
+])
+def test_descriptor_to_annotations(effect, blast, expect):
+    desc = CommandDescriptor(
+        name="test", namespace="t", summary="t", params=(),
+        effect=effect, blast_radius=blast,
+    )
+    ann = descriptor_to_annotations(desc)
+    for field, expected in expect.items():
+        assert getattr(ann, field) == expected, f"{field}: {getattr(ann, field)} != {expected}"
+
+
+@pytest.mark.anyio
+async def test_structured_output_passthrough():
+    """structured_output=True no longer hardcoded to False."""
+    server = CompactMCP("test")
+
+    def my_tool(x: str) -> str:
+        return x
+
+    server.add_tool(my_tool, structured_output=True)
+    tool = server._tool_manager._tools["my_tool"]
+    assert tool.output_schema is not None

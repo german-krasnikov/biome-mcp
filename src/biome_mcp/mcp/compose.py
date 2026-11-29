@@ -7,6 +7,9 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+
+from biome_mcp.models.descriptor import CommandDescriptor, CommandEffect
 
 SchemaHook = Callable[[str, dict[str, Any]], None]
 
@@ -62,6 +65,20 @@ def apply_schema_hooks(mcp: MCPServer, hooks: Sequence[SchemaHook]) -> None:
             hook(tool_name, tool.parameters)
 
 
+def descriptor_to_annotations(d: CommandDescriptor) -> ToolAnnotations:
+    """Map CommandDescriptor effect/blast_radius to MCP ToolAnnotations."""
+    read_only = d.effect == CommandEffect.READ
+    destructive = not read_only and d.blast_radius > 0
+    idempotent = d.effect == CommandEffect.IDEMPOTENT_WRITE
+    open_world = d.blast_radius > 1
+    return ToolAnnotations(
+        read_only_hint=read_only,
+        destructive_hint=destructive,
+        idempotent_hint=idempotent,
+        open_world_hint=open_world,
+    )
+
+
 class CompactMCP(MCPServer):
     """MCPServer with compact schemas and optional strict argument validation."""
 
@@ -79,7 +96,8 @@ class CompactMCP(MCPServer):
 
     def add_tool(
         self, fn, name=None, title=None, description=None,
-        annotations=None, icons=None, meta=None, structured_output=None,
+        annotations=None, icons=None, meta=None,
+        structured_output: bool = False,
     ) -> None:
         tool_name = name or fn.__name__
         if not title:
@@ -87,7 +105,7 @@ class CompactMCP(MCPServer):
         super().add_tool(
             fn, name=tool_name, title=title, description=description,
             annotations=annotations, icons=icons, meta=meta,
-            structured_output=False,
+            structured_output=structured_output,
         )
         tool = self._tool_manager._tools.get(tool_name)
         if tool is not None:

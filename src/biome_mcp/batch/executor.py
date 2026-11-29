@@ -5,13 +5,20 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 from biome_mcp.batch.model import BatchDocument, LexicalKind, ParsedCommand, StepRef
 from biome_mcp.errors import BiomeError, ErrorCode
 from biome_mcp.models.result import CommandResult, CommandStatus
 
 CommandHandler = Callable[[str, dict[str, object]], Any]  # async (name, args) → result
+
+
+@runtime_checkable
+class ProgressCallback(Protocol):
+    async def on_step(
+        self, step: int, total: int, step_id: str, result: CommandResult,
+    ) -> None: ...
 
 
 class OnError(StrEnum):  # dsl/models/on-error.data-contract
@@ -62,20 +69,28 @@ class BatchExecutor:
         handler: CommandHandler,
         *,
         on_error: OnError = OnError.STOP,
+        on_progress: ProgressCallback | None = None,
     ) -> None:
         self._handler = handler
         self._on_error = on_error
+        self._on_progress = on_progress
 
     async def run(self, doc: BatchDocument) -> list[StepResult]:
         ctx: dict[str, Any] = {}
         results: list[StepResult] = []
+        total = len(doc.commands)
         for cmd in doc.commands:
             resolved = _resolve_args(cmd, ctx)
             result = await self._handler(cmd.name, resolved)
             ctx[cmd.step_id] = result.data
-            results.append(StepResult(
+            step_result = StepResult(
                 step_id=cmd.step_id, result=result, resolved_args=resolved,
-            ))
+            )
+            results.append(step_result)
+            if self._on_progress:
+                await self._on_progress.on_step(
+                    len(results), total, cmd.step_id, result,
+                )
             if result.status != CommandStatus.OK and self._on_error == OnError.STOP:
                 break
         return results

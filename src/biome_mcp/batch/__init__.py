@@ -1,6 +1,8 @@
 """Batch parsing and execution."""
 
-from biome_mcp.batch.executor import BatchExecutor, OnError, StepResult, resolve_ref
+from biome_mcp.batch.executor import (
+    BatchExecutor, OnError, ProgressCallback, StepResult, resolve_ref,
+)
 from biome_mcp.batch.model import (
     BatchDocument,
     BatchLimits,
