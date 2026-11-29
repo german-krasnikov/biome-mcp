@@ -141,12 +141,13 @@ class CommandDescriptor:
 ```python
 @dataclass(frozen=True)
 class CommandResult:
-    status: CommandStatus        # ok / invalid_args / failed / cancelled / timed_out / unknown
+    status: CommandStatus        # ok / invalid_args / failed / cancelled / timed_out / pending_input / unknown
     text: str                    # compact plain text for agent
     data: Any = None             # structured data (optional)
     complete: bool = True        # false = truncated
     error_code: str | None = None
-    hint: str | None = None      # recovery instruction for the LLM (set via CommandResult.error(..., hint=))
+    hint: str | None = None      # recovery instruction for the LLM
+    resource_links: tuple[ResourceRef, ...] = ()  # engine-agnostic resource refs
 ```
 
 ### Transport (interface)
@@ -173,25 +174,35 @@ class RequiresGuard:
 async def run_guards(guards, descriptor, args) -> GuardResult: ...
 ```
 
-Built-in: `RequiresGuard` checks `descriptor.requires` against active capabilities.
+Built-in guards:
+- `RequiresGuard` — checks `descriptor.requires` against active capabilities
+- `ScopeGuard` — restricts commands to allowed namespaces
+- `SchemaGuard` — pre-validates args against `descriptor.params` (type + required check)
+
+`GuardAction` tri-state: `ALLOW | DENY | ASK`. ASK sets `elicit_prompt` for MCP elicitation.
 Unity provides: `compile_errors`, `play_mode`, `domain_reload`.
 Browser provides: `page_loading`, `navigation`, `cdp_disconnected`.
 
-### BatchExecutor (variable binding)
+### BatchExecutor (variable binding + metrics)
 
 ```python
 class BatchExecutor:
     async def run(self, doc: BatchDocument) -> list[StepResult]: ...
+    @property
+    def last_metrics(self) -> BatchMetrics | None: ...
 ```
 
 Batch DSL supports `$step_id` and `$step_id.field` refs for chaining:
 ```
 info: get_info
-use_info target=$info.name count=$info.id
+use_info target=$info.name count=$info.id on_error=skip
 ```
 
-`StepContext` captures each step's `result.data`, resolves refs before dispatch.
-Eliminates LLM round-trips for multi-step flows.
+Features:
+- `StepContext` captures each step's `result.data`, resolves refs before dispatch
+- `on_error=skip|retry` per-step reserved arg — skip failed steps or retry once
+- `ProgressCallback` protocol — adapters report progress (e.g. TaskStatusNotification)
+- `BatchMetrics` — tracks ok/failed/skipped/retried steps + `round_trips_saved`
 
 ### Client Stubs (Code Mode support)
 
@@ -325,10 +336,80 @@ until the store entry is evicted (maxsize 256, FIFO). Use only for idempotent re
 
 ### gen_batch_examples() for LLM context injection
 
-Planned helper to generate compact batch DSL examples from `CommandDescriptor` list.
-Injected into system prompt so LLMs learn the DSL syntax with minimal tokens.
+`dsl/codegen.py`: `gen_batch_examples(tools)` generates compact batch DSL examples
+grouped by namespace with `$step_id.field` variable binding. Injected into system
+prompt via `generate_system_prompt()` so LLMs learn the DSL syntax with minimal tokens.
 
 ### BatchMetrics for KPI tracking
 
-Planned dataclass to aggregate batch execution KPIs: steps executed, cache hits,
-ETag short-circuits, total tokens saved. Feeds into `MetricsCollector.snapshot()`.
+`batch/executor.py`: `BatchMetrics` dataclass tracks per-batch execution KPIs:
+`total_steps`, `ok_steps`, `failed_steps`, `skipped_steps`, `retried_steps`.
+`round_trips_saved` property returns `max(0, total_steps - 1)`.
+Access via `executor.last_metrics` after `run()`.
+
+### MCP Skills layer (Prompts + Resources)
+
+`mcp/skills.py`: `register_skills(server, catalog_text, namespace_help)` registers:
+- **Prompt `batch_guide`** — Batch DSL syntax + variable binding examples (on demand)
+- **Prompt `namespace_guide(namespace=...)`** — per-namespace tool help
+- **Resource `biome://catalog`** — compact tool catalog as application context
+
+Skills Over MCP pattern: Prompts are user-controlled (slash-commands), Resources
+are application-controlled (auto-injected context).
+
+### MCP Task bridge
+
+`mcp/task_bridge.py`: `BatchProgressReporter(send_notification, task_id)` implements
+`ProgressCallback` — sends `TaskStatusNotification` after each batch step.
+State transitions: running → completed | failed.
+
+### CommandResult.hint for error recovery
+
+`CommandResult.error("code", "msg", hint="try foo=bar")` — recovery instruction
+for the LLM. `SchemaGuard` fills `hint` with the corrected call template on arg errors.
+`GuardResult.elicit_prompt` pipes through to `hint` at the adapter level.
+
+### ResourceRef for engine-agnostic resource links
+
+`models/resource_ref.py`: `ResourceRef(uri, name, mime_type)` — engine-agnostic.
+Converted to `mcp.types.ResourceLink` at the MCP boundary in adapters.
+`CommandResult.resource_links` carries zero or more refs per result.
+
+## Best Practices for Consumers
+
+### Tool Design (for adapter developers)
+
+- **Naming:** `namespace.verb_noun`, ≤20 chars. Noun-first groups in listings.
+- **Params:** ≤4 per tool. Mark only truly required as `required=True`. Use enums in description.
+- **Results:** Plain text by default (2-3x smaller than JSON). Actionable error messages.
+- **Split read/write:** Separate tools compose in batch via `$ref`. Combined tools don't.
+- **blast_radius:** 0=single-object, 1=scope, 2+=project. Maps to ToolAnnotations.
+
+### Token Efficiency (for LLM agents)
+
+1. **Use batch DSL** for >1 related command — saves N-1 round-trips
+2. **Enable `etag_cache=True`** on CompactMCP for READ-heavy tools
+3. **Inject `generate_system_prompt()`** instead of raw JSON schema dump
+4. **Stack schema hooks:** `strip_titles` + `forbid_extra_properties` + `truncate_descriptions(80)`
+5. **Use `on_error=skip`** in batch for optional steps — avoids LLM retry loops
+6. **Use `PageSpec`** for large results — `limit=50` by default
+
+### Guard Chain Setup (recommended order)
+
+```python
+guards = [
+    SchemaGuard(),         # pre-validate args (fastest, catches most errors)
+    RequiresGuard(caps),   # check capabilities
+    ScopeGuard(namespaces),# restrict namespaces
+    # adapter-specific guards (play_mode, compile_errors, etc.)
+]
+result = await run_guards(guards, descriptor, args)
+```
+
+### Error Recovery Pattern
+
+```
+LLM calls tool → SchemaGuard DENY with hint → LLM reads hint → corrected call
+```
+`hint` contains the corrected call template: `"scene.create name=<str> parent=<str>"`.
+Saves 1 wasted round-trip + 1 error-interpretation round-trip = ~500 tokens.
