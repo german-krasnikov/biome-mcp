@@ -7,6 +7,8 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import TYPE_CHECKING
 
+from biome_mcp.mcp.skills import BATCH_GUIDE
+
 if TYPE_CHECKING:
     from mcp.server.mcpserver import MCPServer
 
@@ -23,3 +25,23 @@ def generate_catalog(mcp: MCPServer) -> str:
         params = ",".join(tool.parameters.get("properties", {}).keys())
         groups[ns].append(f"{tool_name}({params})")
     return " | ".join(f"{ns}: {', '.join(tools)}" for ns, tools in groups.items())
+
+
+def generate_system_prompt(
+    mcp: MCPServer,
+    *,
+    namespace_help: dict[str, str] | None = None,
+    max_catalog_chars: int = 800,
+) -> str:
+    """Return a compact system prompt: catalog + batch DSL + ns hints."""
+    catalog = generate_catalog(mcp)
+    if len(catalog) > max_catalog_chars:
+        catalog = catalog[:max_catalog_chars]
+
+    parts = [f"# Tools\n{catalog}", f"# Batch DSL\n{BATCH_GUIDE}"]
+
+    if namespace_help:
+        ns_lines = "\n".join(f"{ns}: {help_}" for ns, help_ in namespace_help.items())
+        parts.append(f"# Namespaces\n{ns_lines}")
+
+    return "\n\n".join(parts)

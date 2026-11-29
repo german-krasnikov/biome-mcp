@@ -4,8 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from biome_mcp.guards import GuardAction, GuardResult, RequiresGuard, ScopeGuard, run_guards
-from biome_mcp.models.descriptor import CommandDescriptor, CommandEffect
+from biome_mcp.guards import (
+    GuardAction,
+    GuardResult,
+    RequiresGuard,
+    SchemaGuard,
+    ScopeGuard,
+    run_guards,
+)
+from biome_mcp.models.descriptor import CommandDescriptor, CommandEffect, ParamSpec
 
 
 def _desc(
@@ -153,3 +160,90 @@ async def test_scope_guard_empty_allows_all():
     guard = ScopeGuard(allowed_namespaces=frozenset())
     result = await guard.check(_desc(namespace="scene"), {})
     assert result.allowed
+
+
+# --- SchemaGuard ---
+
+
+def _desc_with_params(name: str = "scene.create", *params: ParamSpec) -> CommandDescriptor:
+    return CommandDescriptor(
+        name=name, namespace="scene", summary="test",
+        params=tuple(params), requires=frozenset(),
+    )
+
+
+@pytest.mark.asyncio
+async def test_schema_guard_all_valid_allow():
+    guard = SchemaGuard()
+    desc = _desc_with_params(
+        "scene.create",
+        ParamSpec("name", str, required=True),
+        ParamSpec("parent", str, required=True),
+    )
+    result = await guard.check(desc, {"name": "Player", "parent": "/Game"})
+    assert result.allowed
+
+
+@pytest.mark.asyncio
+async def test_schema_guard_missing_required_deny():
+    guard = SchemaGuard()
+    desc = _desc_with_params(
+        "scene.create",
+        ParamSpec("name", str, required=True),
+        ParamSpec("parent", str, required=True),
+    )
+    result = await guard.check(desc, {"name": "Player"})
+    assert not result.allowed
+    assert "parent" in result.reason
+
+
+@pytest.mark.asyncio
+async def test_schema_guard_wrong_type_deny():
+    guard = SchemaGuard()
+    desc = _desc_with_params(
+        "scene.inspect",
+        ParamSpec("depth", int, required=True),
+    )
+    result = await guard.check(desc, {"depth": "not_an_int"})
+    assert not result.allowed
+    assert "int" in result.reason
+
+
+@pytest.mark.asyncio
+async def test_schema_guard_optional_param_absent_allow():
+    guard = SchemaGuard()
+    desc = _desc_with_params(
+        "scene.list",
+        ParamSpec("path", str, required=True),
+        ParamSpec("tag", str, required=False, default=""),
+    )
+    result = await guard.check(desc, {"path": "/Game"})
+    assert result.allowed
+
+
+@pytest.mark.asyncio
+async def test_schema_guard_deny_carries_elicit_prompt():
+    guard = SchemaGuard()
+    desc = _desc_with_params(
+        "scene.create",
+        ParamSpec("name", str, required=True),
+        ParamSpec("parent", str, required=True),
+    )
+    result = await guard.check(desc, {})
+    assert not result.allowed
+    assert result.elicit_prompt is not None
+    assert "scene.create" in result.elicit_prompt
+    assert "name=<str>" in result.elicit_prompt
+    assert "parent=<str>" in result.elicit_prompt
+
+
+@pytest.mark.asyncio
+async def test_schema_guard_integrates_with_run_guards():
+    guard = SchemaGuard()
+    desc = _desc_with_params(
+        "scene.create",
+        ParamSpec("name", str, required=True),
+    )
+    # Missing required param → run_guards returns DENY
+    result = await run_guards([guard], desc, {})
+    assert not result.allowed

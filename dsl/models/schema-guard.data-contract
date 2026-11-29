@@ -1,0 +1,6 @@
+DSL 1
+RECORD SchemaViolation
+  param  : string
+  issue  : string   # "missing" | "wrong_type"
+  expected : string NULLABLE
+END

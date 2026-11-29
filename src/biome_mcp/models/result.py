@@ -27,14 +27,15 @@ class CommandResult:  # dsl/models/command-result.data-contract
     complete: bool = True
     error_code: str | None = None
     resource_links: tuple[ResourceRef, ...] = ()
+    hint: str | None = None          # recovery instruction for the LLM
 
     @classmethod
     def ok(cls, text: str, data: Any = None) -> CommandResult:
         return cls(status=CommandStatus.OK, text=text, data=data)
 
     @classmethod
-    def error(cls, code: str, text: str) -> CommandResult:
-        return cls(status=CommandStatus.FAILED, text=text, error_code=code)
+    def error(cls, code: str, text: str, *, hint: str | None = None) -> CommandResult:
+        return cls(status=CommandStatus.FAILED, text=text, error_code=code, hint=hint)
 
     @classmethod
     def cancelled(cls, text: str = "") -> CommandResult:

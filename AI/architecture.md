@@ -24,10 +24,11 @@ src/biome_mcp/
 ├── errors.py                # ErrorCode enum + BiomeError (from Unity, fuller taxonomy)
 ├── models/
 │   ├── descriptor.py        # CommandDescriptor — engine-agnostic tool contract
-│   └── result.py            # CommandResult — Ok/Failed/Cancelled/TimedOut/Unknown
+│   ├── result.py            # CommandResult — Ok/Failed/Cancelled/TimedOut/Unknown + hint
+│   └── pagination.py        # PageSpec (cursor request) / PageResult (page + next_cursor)
 ├── registry.py              # CommandDescriptor store + handler factory
 ├── executor.py              # validate → guard → execute → format (единый путь)
-├── guards.py                # GuardProvider protocol, RequiresGuard, run_guards
+├── guards.py                # GuardProvider, RequiresGuard, ScopeGuard, SchemaGuard, run_guards
 ├── batch/
 │   ├── lexer.py             # Batch DSL tokenizer (from Browser, typed)
 │   ├── parser.py            # Batch DSL parser (from Browser) + $ref syntax
@@ -61,7 +62,7 @@ src/biome_mcp/
 ├── mcp/                     # MCP SDK integration (only subpackage importing mcp)
 │   ├── __init__.py          # Context, ToolError re-exports
 │   ├── compose.py           # CompactMCP, descriptor_to_annotations, ETag short-circuit
-│   ├── catalog.py           # generate_catalog() — compact tool catalog
+│   ├── catalog.py           # generate_catalog() + generate_system_prompt() — compact catalog for LLM system prompt
 │   ├── cache.py             # CacheHint, ETagStore for result caching
 │   ├── skills.py            # MCP Prompts + Resources (batch_guide, namespace_guide, catalog)
 │   ├── task_bridge.py       # BatchProgressReporter → TaskStatusNotification
@@ -145,6 +146,7 @@ class CommandResult:
     data: Any = None             # structured data (optional)
     complete: bool = True        # false = truncated
     error_code: str | None = None
+    hint: str | None = None      # recovery instruction for the LLM (set via CommandResult.error(..., hint=))
 ```
 
 ### Transport (interface)
@@ -260,7 +262,7 @@ Architect проектирует каждый Stage отдельно. План �
 | P2: Transport & Caching | DONE | CacheHint TypedDict; multi-mode server runner (stdio/http/sse); ETagStore short-circuit |
 | P3: Auth & Identity | SKIP (P13) | No consumer; DPoP/agent identity are adapter concerns |
 | P4: ToolAnnotations | DONE | descriptor_to_annotations() bridges CommandEffect → MCP hints |
-| P4: Discovery | PARTIAL | biome_catalog tool concept for progressive discovery |
+| P4: Discovery | PARTIAL | `generate_system_prompt()` injects compact catalog + batch DSL into prompt; no `biome_catalog` meta-tool registered |
 | P4: structured_output | DONE | No longer hardcoded False; opt-in per tool |
 | P5: SDK DX | N/A | Extension contract is SDK-level concern |
 | Server-initiated events | MISSING | Noted for future; SDK lacks server dispatch |
@@ -283,11 +285,25 @@ use_info target=$info.name count=$info.id
 ```
 Variable refs (`$step_id.field`) chain results without LLM round-trips.
 
-### biome_catalog tool (progressive discovery)
+### Compact catalog in system prompt (progressive discovery)
 
-Instead of listing all tool schemas upfront (~10K tokens for 50+ tools), expose a
-`biome_catalog` meta-tool returning namespaces + summaries only. Full schemas loaded
-on-demand. Target: 95% catalog size reduction for initial handshake.
+`generate_system_prompt(mcp)` (`mcp/catalog.py`) returns `# Tools` (grouped catalog
+`ns: tool(p1,p2) | ...`, capped at `max_catalog_chars=800`), `# Batch DSL` and optional
+`# Namespaces` hints. Tool schemas stay on the server side.
+Planned: a `biome_catalog` meta-tool for on-demand schemas (not implemented).
+Target: 95% catalog size reduction for initial handshake (not measured).
+
+### Cursor pagination (PageSpec / PageResult)
+
+`models/pagination.py`: `PageSpec(limit=50, cursor=None)` decodes an opaque base64 offset cursor.
+`PageResult.from_slice(items, offset, limit, total)` returns `items`, `total`, `next_cursor`, `has_more`.
+Engine-agnostic. Not yet wired into any tool handler.
+
+### SchemaGuard (fail fast on bad args)
+
+`guards.py`: `SchemaGuard` checks args against `descriptor.params` (missing required, primitive type).
+On violation it returns `DENY` with `INVALID_ARGUMENTS: ...` and an `elicit_prompt` showing the required signature.
+Saves a failed round-trip. Not yet added to the default guard chain.
 
 ### CompactMCP schema hooks (truncate_descriptions)
 
@@ -300,8 +316,12 @@ Adapters can stack a `truncate_descriptions` hook to cap description length.
 ### ETag short-circuit
 
 `ETagStore` (`mcp/cache.py`) hashes `name + args + text` into a 16-char SHA-1 ETag.
-On repeat calls with identical args, the client can send `If-None-Match` and receive
-a `304 Not Modified` — zero payload tokens for unchanged data.
+`CompactMCP(etag_cache=True)` checks the store before the tool runs. The store is keyed on
+`name + args` only. On any repeat call with identical args it returns a text result
+`not_modified etag=<hex>` and skips the handler. The first call runs the tool and stores the ETag.
+This is an MCP tool result, not HTTP 304 / `If-None-Match`.
+Known limit: the check does not compare current data, so a changed result still returns `not_modified`
+until the store entry is evicted (maxsize 256, FIFO). Use only for idempotent reads where that is acceptable.
 
 ### gen_batch_examples() for LLM context injection
 

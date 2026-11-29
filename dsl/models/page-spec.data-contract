@@ -1,0 +1,5 @@
+DSL 1
+RECORD PageSpec
+  limit  : int = 50
+  cursor : string NULLABLE
+END

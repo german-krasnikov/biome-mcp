@@ -61,6 +61,41 @@ class ScopeGuard:
         return GuardResult()
 
 
+class SchemaGuard:
+    """Validates args against descriptor.params (required + type check).
+
+    # dsl/models/schema-guard.data-contract
+    """
+
+    # Primitive types where isinstance check is reliable
+    _PRIMITIVE = (str, int, float, bool)
+
+    async def check(self, descriptor: CommandDescriptor, args: dict[str, Any]) -> GuardResult:
+        violations: list[str] = []
+        for p in descriptor.params:
+            if p.name not in args:
+                if p.required:
+                    violations.append(f"missing {p.name}")
+            elif p.param_type in self._PRIMITIVE:
+                val = args[p.name]
+                if not isinstance(val, p.param_type):
+                    violations.append(
+                        f"expected {p.param_type.__name__} got {type(val).__name__} for {p.name}"
+                    )
+
+        if not violations:
+            return GuardResult()
+
+        reason = f"INVALID_ARGUMENTS: {'; '.join(violations)}"
+        required_parts = [
+            f"{p.name}=<{p.param_type.__name__}>"
+            for p in descriptor.params
+            if p.required
+        ]
+        elicit = f"{descriptor.name} {' '.join(required_parts)}"
+        return GuardResult(action=GuardAction.DENY, reason=reason, elicit_prompt=elicit)
+
+
 async def run_guards(
     guards: Sequence[GuardProvider],
     descriptor: CommandDescriptor,

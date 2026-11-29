@@ -81,3 +81,28 @@ def test_pending_input_status():
     r = CommandResult(status=CommandStatus.PENDING_INPUT, text="awaiting input")
     assert r.status is CommandStatus.PENDING_INPUT
     assert r.status == "pending_input"
+
+
+# --- Feature 2: hint field ---
+
+def test_hint_default_none_on_ok():
+    r = CommandResult.ok("x")
+    assert r.hint is None
+
+
+def test_hint_on_error_factory():
+    r = CommandResult.error("E", "msg", hint="try foo=bar")
+    assert r.hint == "try foo=bar"
+
+
+def test_hint_default_on_error_factory():
+    r = CommandResult.error("E", "msg")
+    assert r.hint is None
+
+
+def test_hint_replace_works():
+    import dataclasses
+    r = CommandResult.ok("x")
+    r2 = dataclasses.replace(r, hint="recovery hint")
+    assert r2.hint == "recovery hint"
+    assert r.hint is None  # original unchanged

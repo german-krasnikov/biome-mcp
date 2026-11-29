@@ -249,28 +249,95 @@ def test_generate_catalog_groups_by_namespace():
 # --- ETag short-circuit ---
 
 
-@pytest.mark.anyio
-async def test_etag_short_circuit():
-    server = CompactMCP("test", etag_cache=True)
+# --- ETag NOT_MODIFIED (Feature 4) ---
 
+
+@pytest.mark.anyio
+async def test_etag_first_call_full_result():
+    """S1: first call → full result, etag stored."""
+    import re
+    server = CompactMCP("test", etag_cache=True)
     call_count = 0
 
     def my_tool(x: str) -> str:
         nonlocal call_count
         call_count += 1
-        return "hello world " * 20  # large enough payload
+        return "hello world " * 20
 
     server.add_tool(my_tool)
-    # First call: full result
     r1 = await server.call_tool("my_tool", {"x": "a"})
     text1 = r1.content[0].text
     assert "hello world" in text1
     assert call_count == 1
+    # Must not be a not_modified response
+    assert not re.match(r"not_modified etag=", text1)
 
-    # Second call with same args: short-circuit
+
+@pytest.mark.anyio
+async def test_etag_second_call_not_modified():
+    """S2: second call same args → not_modified, tool NOT called again."""
+    server = CompactMCP("test", etag_cache=True)
+    call_count = 0
+
+    def my_tool(x: str) -> str:
+        nonlocal call_count
+        call_count += 1
+        return "payload"
+
+    server.add_tool(my_tool)
+    await server.call_tool("my_tool", {"x": "a"})
     r2 = await server.call_tool("my_tool", {"x": "a"})
     text2 = r2.content[0].text
-    assert "unchanged" in text2.lower()
-    assert "etag:" in text2
-    assert len(text2) < len(text1)
-    assert call_count == 2  # tool still called, only result is compact
+    assert call_count == 1  # tool NOT called second time
+    assert text2.startswith("not_modified etag=")
+
+
+@pytest.mark.anyio
+async def test_etag_args_change_full_result():
+    """S3: args change → cache miss → full result."""
+    server = CompactMCP("test", etag_cache=True)
+    call_count = 0
+
+    def my_tool(x: str) -> str:
+        nonlocal call_count
+        call_count += 1
+        return f"result-{x}"
+
+    server.add_tool(my_tool)
+    await server.call_tool("my_tool", {"x": "a"})
+    r2 = await server.call_tool("my_tool", {"x": "b"})
+    assert call_count == 2
+    assert "result-b" in r2.content[0].text
+
+
+@pytest.mark.anyio
+async def test_etag_disabled_always_calls_tool():
+    """S4: etag_cache=False → no short-circuit."""
+    server = CompactMCP("test", etag_cache=False)
+    call_count = 0
+
+    def my_tool(x: str) -> str:
+        nonlocal call_count
+        call_count += 1
+        return "payload"
+
+    server.add_tool(my_tool)
+    await server.call_tool("my_tool", {"x": "a"})
+    await server.call_tool("my_tool", {"x": "a"})
+    assert call_count == 2
+
+
+@pytest.mark.anyio
+async def test_etag_text_format():
+    """S5: etag format matches 'not_modified etag=[0-9a-f]{16}'."""
+    import re
+    server = CompactMCP("test", etag_cache=True)
+
+    def my_tool(x: str) -> str:
+        return "payload"
+
+    server.add_tool(my_tool)
+    await server.call_tool("my_tool", {"x": "a"})
+    r2 = await server.call_tool("my_tool", {"x": "a"})
+    text = r2.content[0].text
+    assert re.fullmatch(r"not_modified etag=[0-9a-f]{16}", text)

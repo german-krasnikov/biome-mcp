@@ -1,0 +1,7 @@
+DSL 1
+RECORD PageResult
+  items      : list<any>
+  total      : int NULLABLE
+  next_cursor : string NULLABLE
+  has_more   : bool
+END

@@ -135,14 +135,21 @@ class CompactMCP(MCPServer):
                 if unknown:
                     joined = ", ".join(unknown)
                     raise ToolError(f"unknown argument(s) for tool {name}: {joined}")
-        result = await super().call_tool(name, arguments, context)
-        if self._etag_store is not None and isinstance(result, CallToolResult):
-            text = "".join(c.text for c in result.content if hasattr(c, "text"))
+
+        # ETag: check cache BEFORE calling the tool (not_modified short-circuit)
+        # format: "not_modified etag=<16char_hex>"
+        if self._etag_store is not None:
             args_key = json.dumps(arguments, sort_keys=True, default=str)
             prev = self._etag_store.get(name, args_key)
-            etag = self._etag_store.compute(name, args_key, text)
-            if prev is not None and prev == etag:
+            if prev is not None:
                 return CallToolResult(
-                    content=[TextContent(type="text", text=f"unchanged (etag: {etag})")],
+                    content=[TextContent(type="text", text=f"not_modified etag={prev}")],
                 )
+
+        result = await super().call_tool(name, arguments, context)
+
+        if self._etag_store is not None and isinstance(result, CallToolResult):
+            text = "".join(c.text for c in result.content if hasattr(c, "text"))
+            self._etag_store.compute(name, args_key, text)
+
         return result
