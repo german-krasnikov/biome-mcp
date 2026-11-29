@@ -1,0 +1,2 @@
+DSL 1
+ENUM TaskState working|completed|failed|cancelled
