@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import pytest
 
-from biome_mcp.guards import GuardAction, GuardResult, RequiresGuard, run_guards
+from biome_mcp.guards import GuardAction, GuardResult, RequiresGuard, ScopeGuard, run_guards
 from biome_mcp.models.descriptor import CommandDescriptor, CommandEffect
 
 
-def _desc(name: str = "test.cmd", requires: frozenset[str] = frozenset()) -> CommandDescriptor:
+def _desc(
+    name: str = "test.cmd",
+    requires: frozenset[str] = frozenset(),
+    namespace: str = "test",
+) -> CommandDescriptor:
     return CommandDescriptor(
-        name=name, namespace="test", summary="test",
+        name=name, namespace=namespace, summary="test",
         params=(), requires=requires,
     )
 
@@ -125,3 +129,27 @@ async def test_run_guards_ask_stops_chain():
     assert not result.allowed
     assert result.action == GuardAction.ASK
     assert result.elicit_prompt == "Are you sure?"
+
+
+# --- ScopeGuard ---
+
+@pytest.mark.asyncio
+async def test_scope_guard_allows_in_scope():
+    guard = ScopeGuard(allowed_namespaces=frozenset({"scene", "asset"}))
+    result = await guard.check(_desc(namespace="scene"), {})
+    assert result.allowed
+
+
+@pytest.mark.asyncio
+async def test_scope_guard_denies_out_of_scope():
+    guard = ScopeGuard(allowed_namespaces=frozenset({"asset"}))
+    result = await guard.check(_desc(namespace="scene"), {})
+    assert not result.allowed
+    assert "scene" in result.reason
+
+
+@pytest.mark.asyncio
+async def test_scope_guard_empty_allows_all():
+    guard = ScopeGuard(allowed_namespaces=frozenset())
+    result = await guard.check(_desc(namespace="scene"), {})
+    assert result.allowed

@@ -32,3 +32,4 @@ class CommandDescriptor:
     batchable: bool = True
     requires: frozenset[str] = frozenset()
     blast_radius: int = 0
+    timeout_ms: int = 30_000
