@@ -152,6 +152,36 @@ def _stub_params_ts(params: list[ParamDecl]) -> str:
     return "; ".join(parts)
 
 
+def gen_batch_examples(tools: list[ToolDecl]) -> str:
+    """Generate batch DSL examples showing variable binding and multi-step flows."""
+    from collections import defaultdict
+
+    by_ns: dict[str, list[ToolDecl]] = defaultdict(list)
+    for t in tools:
+        by_ns[t.namespace].append(t)
+
+    lines = [
+        "# Example batch script",
+        "# Use $label or $label.field to reference previous results",
+        "",
+    ]
+    for _ns, group in by_ns.items():
+        if len(group) >= 2:
+            a, b = group[0], group[1]
+            a_params = " ".join(f"{p.name}=x" for p in a.params if p.required)
+            b_ref_param = next((p for p in b.params if not p.required), None)
+            ref = f" {b_ref_param.name}=$s1.{a.params[0].name}" if b_ref_param and a.params else ""
+            b_params = " ".join(f"{p.name}=x" for p in b.params if p.required)
+            lines.append(f"s1: {a.name} {a_params}".rstrip())
+            lines.append(f"{b.name} {b_params}{ref}".rstrip())
+        else:
+            t = group[0]
+            params = " ".join(f"{p.name}=x" for p in t.params if p.required)
+            lines.append(f"{t.name} {params}".rstrip())
+        lines.append("")
+    return "\n".join(lines)
+
+
 def gen_help_text(tools: list[ToolDecl]) -> str:
     blocks = []
     for t in tools:

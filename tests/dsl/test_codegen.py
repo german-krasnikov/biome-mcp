@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from biome_mcp.dsl.codegen import (
+    gen_batch_examples,
     gen_client_stubs_py,
     gen_client_stubs_ts,
     gen_descriptors,
@@ -173,3 +174,43 @@ def test_schema_init_callable(tmp_path) -> None:
     ns["init"](registry)
     assert registry.get_full("scene.inspect") is not None
     assert registry.get_full("scene.set_active") is not None
+
+
+# --- gen_batch_examples tests ---
+
+_MULTI_NS_SRC = """\
+TOOL scene.inspect "Inspect scene hierarchy" read BATCHABLE
+  PARAM path REQUIRED str "object path filter"
+  PARAM depth int DEFAULT 3 "max tree depth"
+END
+
+TOOL scene.create "Create object" write BLAST 2
+  PARAM name REQUIRED str "object name"
+  PARAM parent str "parent path"
+END
+
+TOOL anim.play "Play animation" read
+  PARAM clip REQUIRED str "clip name"
+END
+"""
+
+
+def test_batch_examples_contains_ref_syntax() -> None:
+    tools = parse_tools(_MULTI_NS_SRC)
+    out = gen_batch_examples(tools)
+    assert "$" in out, "output must contain $ref variable binding syntax"
+
+
+def test_batch_examples_groups_by_namespace() -> None:
+    tools = parse_tools(_MULTI_NS_SRC)
+    out = gen_batch_examples(tools)
+    assert "scene.inspect" in out
+    assert "scene.create" in out
+    assert "anim.play" in out
+
+
+def test_batch_examples_compact() -> None:
+    tools = parse_tools(_MULTI_NS_SRC)
+    out = gen_batch_examples(tools)
+    lines = [ln for ln in out.strip().splitlines() if ln.strip()]
+    assert len(lines) < 30, f"output too long: {len(lines)} non-blank lines"
