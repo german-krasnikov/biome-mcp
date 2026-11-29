@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, TextContent, ToolAnnotations
 
+from biome_mcp.mcp.cache import ETagStore
 from biome_mcp.models.descriptor import CommandDescriptor, CommandEffect
 
 SchemaHook = Callable[[str, dict[str, Any]], None]
@@ -42,6 +44,16 @@ def inject_descriptions(
                 if desc:
                     pdef["description"] = desc
 
+    return hook
+
+
+def truncate_descriptions(max_chars: int = 80) -> SchemaHook:
+    """Return a hook that truncates property descriptions exceeding max_chars."""
+    def hook(tool_name: str, schema: dict[str, Any]) -> None:
+        for pdef in schema.get("properties", {}).values():
+            desc = pdef.get("description", "")
+            if len(desc) > max_chars:
+                pdef["description"] = desc[:max_chars - 1] + "…"
     return hook
 
 
@@ -88,11 +100,13 @@ class CompactMCP(MCPServer):
         *,
         schema_hooks: Sequence[SchemaHook] = (),
         reject_unknown_args: bool = False,
+        etag_cache: bool = False,
         **kwargs: Any,
     ) -> None:
         super().__init__(name, **kwargs)
         self._schema_hooks: tuple[SchemaHook, ...] = tuple(schema_hooks)
         self._reject_unknown_args = reject_unknown_args
+        self._etag_store: ETagStore | None = ETagStore() if etag_cache else None
 
     def add_tool(
         self, fn, name=None, title=None, description=None,
@@ -121,4 +135,14 @@ class CompactMCP(MCPServer):
                 if unknown:
                     joined = ", ".join(unknown)
                     raise ToolError(f"unknown argument(s) for tool {name}: {joined}")
-        return await super().call_tool(name, arguments, context)
+        result = await super().call_tool(name, arguments, context)
+        if self._etag_store is not None and isinstance(result, CallToolResult):
+            text = "".join(c.text for c in result.content if hasattr(c, "text"))
+            args_key = json.dumps(arguments, sort_keys=True, default=str)
+            prev = self._etag_store.get(name, args_key)
+            etag = self._etag_store.compute(name, args_key, text)
+            if prev is not None and prev == etag:
+                return CallToolResult(
+                    content=[TextContent(type="text", text=f"unchanged (etag: {etag})")],
+                )
+        return result

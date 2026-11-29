@@ -192,3 +192,85 @@ async def test_structured_output_passthrough():
     server.add_tool(my_tool, structured_output=True)
     tool = server._tool_manager._tools["my_tool"]
     assert tool.output_schema is not None
+
+
+# --- truncate_descriptions hook ---
+
+
+def test_truncate_descriptions_long():
+    from biome_mcp.mcp.compose import truncate_descriptions
+
+    hook = truncate_descriptions(max_chars=20)
+    schema = {"properties": {"a": {"description": "A" * 30}}}
+    hook("t", schema)
+    desc = schema["properties"]["a"]["description"]
+    assert len(desc) == 20
+    assert desc.endswith("…")
+
+
+def test_truncate_descriptions_short_unchanged():
+    from biome_mcp.mcp.compose import truncate_descriptions
+
+    hook = truncate_descriptions(max_chars=80)
+    original = "Short description"
+    schema = {"properties": {"a": {"description": original}}}
+    hook("t", schema)
+    assert schema["properties"]["a"]["description"] == original
+
+
+# --- generate_catalog ---
+
+
+def test_generate_catalog_groups_by_namespace():
+    from biome_mcp.mcp.catalog import generate_catalog
+
+    server = CompactMCP("test")
+
+    def scene_list(query: str) -> str:
+        return query
+
+    def scene_find(name: str, tag: str) -> str:
+        return name
+
+    def asset_import(path: str) -> str:
+        return path
+
+    server.add_tool(scene_list)
+    server.add_tool(scene_find)
+    server.add_tool(asset_import)
+    catalog = generate_catalog(server)
+    assert "scene:" in catalog
+    assert "asset:" in catalog
+    assert "scene_list(query)" in catalog
+    assert "scene_find(name,tag)" in catalog
+    assert "asset_import(path)" in catalog
+
+
+# --- ETag short-circuit ---
+
+
+@pytest.mark.anyio
+async def test_etag_short_circuit():
+    server = CompactMCP("test", etag_cache=True)
+
+    call_count = 0
+
+    def my_tool(x: str) -> str:
+        nonlocal call_count
+        call_count += 1
+        return "hello world " * 20  # large enough payload
+
+    server.add_tool(my_tool)
+    # First call: full result
+    r1 = await server.call_tool("my_tool", {"x": "a"})
+    text1 = r1.content[0].text
+    assert "hello world" in text1
+    assert call_count == 1
+
+    # Second call with same args: short-circuit
+    r2 = await server.call_tool("my_tool", {"x": "a"})
+    text2 = r2.content[0].text
+    assert "unchanged" in text2.lower()
+    assert "etag:" in text2
+    assert len(text2) < len(text1)
+    assert call_count == 2  # tool still called, only result is compact
