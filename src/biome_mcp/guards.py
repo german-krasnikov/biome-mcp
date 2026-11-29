@@ -46,6 +46,21 @@ class RequiresGuard:
         return GuardResult()
 
 
+class ScopeGuard:
+    """Checks that command namespace is in the allowed set."""
+
+    def __init__(self, allowed_namespaces: frozenset[str]) -> None:
+        self._allowed = allowed_namespaces
+
+    async def check(self, descriptor: CommandDescriptor, args: dict[str, Any]) -> GuardResult:
+        if self._allowed and descriptor.namespace not in self._allowed:
+            return GuardResult(
+                action=GuardAction.DENY,
+                reason=f"namespace {descriptor.namespace!r} not in scope",
+            )
+        return GuardResult()
+
+
 async def run_guards(
     guards: Sequence[GuardProvider],
     descriptor: CommandDescriptor,

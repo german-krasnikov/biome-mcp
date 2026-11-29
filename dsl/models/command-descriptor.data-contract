@@ -1,0 +1,12 @@
+DSL 1
+RECORD CommandDescriptor KEY name
+  name: string
+  namespace: string
+  summary: string
+  params: list<ParamSpec>
+  effect: CommandEffect
+  batchable: bool
+  requires: frozenset<string>
+  blast_radius: int
+  timeout_ms: int
+END

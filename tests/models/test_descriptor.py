@@ -50,3 +50,19 @@ def test_descriptor_blast_radius_explicit():
         params=(), blast_radius=5,
     )
     assert d.blast_radius == 5
+
+
+def test_descriptor_timeout_ms_default():
+    d = CommandDescriptor(
+        name="scene.inspect", namespace="scene", summary="Inspect",
+        params=(),
+    )
+    assert d.timeout_ms == 30_000
+
+
+def test_descriptor_custom_timeout():
+    d = CommandDescriptor(
+        name="scene.inspect", namespace="scene", summary="Inspect",
+        params=(), timeout_ms=5000,
+    )
+    assert d.timeout_ms == 5000
