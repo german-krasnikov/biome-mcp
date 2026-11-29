@@ -13,6 +13,7 @@ class CommandStatus(StrEnum):  # dsl/models/command-status.data-contract
     FAILED = "failed"
     CANCELLED = "cancelled"
     TIMED_OUT = "timed_out"
+    PENDING_INPUT = "pending_input"
     UNKNOWN = "unknown"
 
 

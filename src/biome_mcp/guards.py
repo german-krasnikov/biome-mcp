@@ -4,15 +4,27 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any, Protocol, runtime_checkable
 
 from biome_mcp.models.descriptor import CommandDescriptor
 
 
+class GuardAction(StrEnum):  # dsl/models/guard-action.data-contract
+    ALLOW = "allow"
+    DENY = "deny"
+    ASK = "ask"
+
+
 @dataclass(frozen=True, slots=True)
 class GuardResult:  # dsl/models/guard-result.data-contract
-    allowed: bool
+    action: GuardAction = GuardAction.ALLOW
     reason: str = ""
+    elicit_prompt: str | None = None
+
+    @property
+    def allowed(self) -> bool:
+        return self.action == GuardAction.ALLOW
 
 
 @runtime_checkable
@@ -30,8 +42,8 @@ class RequiresGuard:
         missing = descriptor.requires - self._caps
         if missing:
             names = ", ".join(sorted(missing))
-            return GuardResult(allowed=False, reason=f"missing capabilities: {names}")
-        return GuardResult(allowed=True)
+            return GuardResult(action=GuardAction.DENY, reason=f"missing capabilities: {names}")
+        return GuardResult()
 
 
 async def run_guards(
@@ -43,4 +55,4 @@ async def run_guards(
         result = await guard.check(descriptor, args)
         if not result.allowed:
             return result
-    return GuardResult(allowed=True)
+    return GuardResult()

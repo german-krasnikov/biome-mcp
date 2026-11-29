@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from biome_mcp.guards import GuardResult, RequiresGuard, run_guards
+from biome_mcp.guards import GuardAction, GuardResult, RequiresGuard, run_guards
 from biome_mcp.models.descriptor import CommandDescriptor, CommandEffect
 
 
@@ -14,6 +14,38 @@ def _desc(name: str = "test.cmd", requires: frozenset[str] = frozenset()) -> Com
         params=(), requires=requires,
     )
 
+
+# --- GuardAction enum ---
+
+def test_guard_action_values():
+    assert GuardAction.ALLOW == "allow"
+    assert GuardAction.DENY == "deny"
+    assert GuardAction.ASK == "ask"
+
+
+# --- GuardResult tri-state ---
+
+def test_guard_result_default_is_allow():
+    r = GuardResult()
+    assert r.action == GuardAction.ALLOW
+    assert r.allowed
+    assert r.reason == ""
+    assert r.elicit_prompt is None
+
+
+def test_guard_result_deny():
+    r = GuardResult(action=GuardAction.DENY, reason="blocked")
+    assert not r.allowed
+    assert r.reason == "blocked"
+
+
+def test_guard_result_ask():
+    r = GuardResult(action=GuardAction.ASK, elicit_prompt="Confirm delete?")
+    assert not r.allowed
+    assert r.elicit_prompt == "Confirm delete?"
+
+
+# --- RequiresGuard ---
 
 @pytest.mark.asyncio
 async def test_requires_guard_allows_when_caps_present():
@@ -36,6 +68,8 @@ async def test_requires_guard_allows_empty_requires():
     result = await guard.check(_desc(requires=frozenset()), {})
     assert result.allowed
 
+
+# --- run_guards chain ---
 
 @pytest.mark.asyncio
 async def test_run_guards_all_pass():
@@ -65,8 +99,8 @@ async def test_custom_guard_protocol():
     class WriteBlocker:
         async def check(self, descriptor: CommandDescriptor, args: dict) -> GuardResult:
             if descriptor.effect == CommandEffect.WRITE:
-                return GuardResult(allowed=False, reason="writes blocked")
-            return GuardResult(allowed=True)
+                return GuardResult(action=GuardAction.DENY, reason="writes blocked")
+            return GuardResult()
 
     desc = _desc()
     write_desc = CommandDescriptor(
@@ -76,3 +110,18 @@ async def test_custom_guard_protocol():
     blocker = WriteBlocker()
     assert (await blocker.check(desc, {})).allowed
     assert not (await blocker.check(write_desc, {})).allowed
+
+
+@pytest.mark.asyncio
+async def test_run_guards_ask_stops_chain():
+    """ASK action stops chain like DENY."""
+    class AskGuard:
+        async def check(self, descriptor: CommandDescriptor, args: dict) -> GuardResult:
+            return GuardResult(action=GuardAction.ASK, elicit_prompt="Are you sure?")
+
+    g_ask = AskGuard()
+    g_pass = RequiresGuard(capabilities=frozenset({"a"}))
+    result = await run_guards([g_ask, g_pass], _desc(requires=frozenset({"a"})), {})
+    assert not result.allowed
+    assert result.action == GuardAction.ASK
+    assert result.elicit_prompt == "Are you sure?"

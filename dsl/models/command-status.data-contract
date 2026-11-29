@@ -1,2 +1,2 @@
 DSL 1
-ENUM CommandStatus ok|invalid_args|failed|cancelled|timed_out|unknown
+ENUM CommandStatus ok|invalid_args|failed|cancelled|timed_out|pending_input|unknown

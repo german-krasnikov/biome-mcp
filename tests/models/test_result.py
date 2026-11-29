@@ -75,3 +75,9 @@ def test_result_from_raw_error_missing_err_defaults_unknown():
     r = CommandResult.from_raw({"ok": False})
     assert r.status is CommandStatus.FAILED
     assert r.text == "unknown"
+
+
+def test_pending_input_status():
+    r = CommandResult(status=CommandStatus.PENDING_INPUT, text="awaiting input")
+    assert r.status is CommandStatus.PENDING_INPUT
+    assert r.status == "pending_input"
