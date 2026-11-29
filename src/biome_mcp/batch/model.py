@@ -24,7 +24,7 @@ class StepRef:  # dsl/models/step-ref.data-contract
 
 
 @dataclass(frozen=True, slots=True)
-class ParsedArg:
+class ParsedArg:  # dsl/models/parsed-arg.data-contract
     key: str
     kind: LexicalKind
     raw: str
@@ -32,7 +32,7 @@ class ParsedArg:
 
 
 @dataclass(frozen=True, slots=True)
-class ParsedCommand:
+class ParsedCommand:  # dsl/models/parsed-command.data-contract
     step_id: str
     ordinal: int
     line_no: int
@@ -42,13 +42,13 @@ class ParsedCommand:
 
 
 @dataclass(frozen=True, slots=True)
-class BatchDocument:
+class BatchDocument:  # dsl/models/batch-document.data-contract
     commands: tuple[ParsedCommand, ...]
     source_lines: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
-class BatchLimits:
+class BatchLimits:  # dsl/models/batch-limits.data-contract
     max_bytes: int = 65536
     max_commands: int = 128
     max_json_depth: int = 16

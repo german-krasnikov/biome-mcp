@@ -254,13 +254,58 @@ Architect проектирует каждый Stage отдельно. План �
 | Roadmap Priority | Status in biome-mcp | Details |
 |-----------------|---------------------|---------|
 | P1: Tasks & Events | PARTIAL | ProgressCallback in BatchExecutor; full lifecycle deferred (SDK lacks server dispatch) |
-| P2: Transport & Caching | DONE | CacheHint TypedDict; multi-mode server runner (stdio/http/sse); ETags deferred |
+| P2: Transport & Caching | DONE | CacheHint TypedDict; multi-mode server runner (stdio/http/sse); ETagStore short-circuit |
 | P3: Auth & Identity | SKIP (P13) | No consumer; DPoP/agent identity are adapter concerns |
 | P4: ToolAnnotations | DONE | descriptor_to_annotations() bridges CommandEffect → MCP hints |
-| P4: Discovery | SKIP (P13) | No consumer for progressive discovery |
+| P4: Discovery | PARTIAL | biome_catalog tool concept for progressive discovery |
 | P4: structured_output | DONE | No longer hardcoded False; opt-in per tool |
 | P5: SDK DX | N/A | Extension contract is SDK-level concern |
+| Server-initiated events | MISSING | Noted for future; SDK lacks server dispatch |
+| Capability scoping | DONE | ScopeGuard via RequiresGuard + descriptor.requires |
 
 **Boundary rule (P25):** MCP protocol types stay in `mcp/` subpackage.
 Core models (`CommandResult`, `CommandDescriptor`) never import `mcp`.
 Bridge functions convert at the boundary.
+
+## Token Efficiency
+
+Strategies for minimising LLM token consumption across MCP tool calls.
+
+### Batch DSL as compact protocol (Code Mode equivalent)
+
+The Batch DSL (`batch/`) lets agents pack multiple tool calls in a single text block:
+```
+info: get_info
+use_info target=$info.name count=$info.id
+```
+Variable refs (`$step_id.field`) chain results without LLM round-trips.
+
+### biome_catalog tool (progressive discovery)
+
+Instead of listing all tool schemas upfront (~10K tokens for 50+ tools), expose a
+`biome_catalog` meta-tool returning namespaces + summaries only. Full schemas loaded
+on-demand. Target: 95% catalog size reduction for initial handshake.
+
+### CompactMCP schema hooks (truncate_descriptions)
+
+`CompactMCP` applies `SchemaHook` callables to every registered tool schema:
+- `strip_titles` — removes redundant `title` keys from JSON Schema properties
+- `forbid_extra_properties` — tightens schema, reduces LLM hallucinated args
+- `inject_descriptions` / `inject_extras` — adds only needed metadata
+Adapters can stack a `truncate_descriptions` hook to cap description length.
+
+### ETag short-circuit
+
+`ETagStore` (`mcp/cache.py`) hashes `name + args + text` into a 16-char SHA-1 ETag.
+On repeat calls with identical args, the client can send `If-None-Match` and receive
+a `304 Not Modified` — zero payload tokens for unchanged data.
+
+### gen_batch_examples() for LLM context injection
+
+Planned helper to generate compact batch DSL examples from `CommandDescriptor` list.
+Injected into system prompt so LLMs learn the DSL syntax with minimal tokens.
+
+### BatchMetrics for KPI tracking
+
+Planned dataclass to aggregate batch execution KPIs: steps executed, cache hits,
+ETag short-circuits, total tokens saved. Feeds into `MetricsCollector.snapshot()`.

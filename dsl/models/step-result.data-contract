@@ -1,0 +1,6 @@
+DSL 1
+RECORD StepResult
+  step_id: string
+  result: CommandResult
+  resolved_args: any
+END

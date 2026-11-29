@@ -27,7 +27,7 @@ class OnError(StrEnum):  # dsl/models/on-error.data-contract
 
 
 @dataclass(frozen=True, slots=True)
-class StepResult:
+class StepResult:  # dsl/models/step-result.data-contract
     step_id: str
     result: CommandResult
     resolved_args: dict[str, object] = field(default_factory=dict)

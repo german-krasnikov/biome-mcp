@@ -1,0 +1,8 @@
+DSL 1
+RECORD ParamDecl KEY name
+  name: string
+  param_type: string
+  required: bool
+  default: string NULLABLE
+  description: string
+END

@@ -7,14 +7,14 @@ from enum import StrEnum
 from typing import Any
 
 
-class CommandEffect(StrEnum):
+class CommandEffect(StrEnum):  # dsl/models/command-effect.data-contract
     READ = "read"
     WRITE = "write"
     IDEMPOTENT_WRITE = "idempotent_write"
 
 
 @dataclass(frozen=True)
-class ParamSpec:
+class ParamSpec:  # dsl/models/param-spec.data-contract
     name: str
     param_type: type
     required: bool = True
@@ -23,7 +23,7 @@ class ParamSpec:
 
 
 @dataclass(frozen=True)
-class CommandDescriptor:
+class CommandDescriptor:  # dsl/models/command-descriptor.data-contract
     name: str
     namespace: str
     summary: str

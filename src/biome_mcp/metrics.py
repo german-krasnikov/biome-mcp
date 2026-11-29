@@ -34,7 +34,7 @@ def p95(seq) -> float:
 
 
 @dataclass
-class CommandMetrics:
+class CommandMetrics:  # dsl/models/command-metrics.data-contract
     invocations: int = 0
     errors: int = 0
     total_duration_s: float = 0.0

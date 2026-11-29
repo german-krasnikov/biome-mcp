@@ -1,0 +1,9 @@
+DSL 1
+RECORD ToolDecl KEY name
+  name: string
+  summary: string
+  effect: string
+  batchable: bool
+  blast_radius: int
+  params: [ParamDecl]
+END

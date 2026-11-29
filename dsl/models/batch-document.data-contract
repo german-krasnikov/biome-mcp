@@ -1,0 +1,5 @@
+DSL 1
+RECORD BatchDocument
+  commands: [ParsedCommand]
+  source_lines: [string]
+END

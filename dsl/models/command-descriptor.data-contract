@@ -1,0 +1,11 @@
+DSL 1
+RECORD CommandDescriptor KEY name
+  name: string
+  namespace: string
+  summary: string
+  params: [ParamSpec]
+  effect: CommandEffect
+  batchable: bool
+  requires: [string]
+  blast_radius: int
+END

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 
 @dataclass
-class ParamDecl:
+class ParamDecl:  # dsl/models/param-decl.data-contract
     name: str
     param_type: str
     required: bool = False
@@ -15,7 +15,7 @@ class ParamDecl:
 
 
 @dataclass
-class ToolDecl:
+class ToolDecl:  # dsl/models/tool-decl.data-contract
     name: str
     summary: str
     effect: str = "read"

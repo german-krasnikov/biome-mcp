@@ -1,0 +1,9 @@
+DSL 1
+RECORD ParsedCommand
+  step_id: string
+  ordinal: int
+  line_no: int
+  name: string
+  args: [ParsedArg]
+  explicit_label: bool
+END
