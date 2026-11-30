@@ -53,3 +53,23 @@ def test_s7_multiline_value() -> None:
     """S7: multiline string value preserved as-is."""
     result = parse_kv(["script=line1\nline2"])
     assert result == {"script": "line1\nline2"}
+
+
+def test_s8_double_slash_path_normalized() -> None:
+    """S8: Git Bash double-slash prefix stripped — //path → /path."""
+    assert parse_kv(["path=//Root/Player"]) == {"path": "/Root/Player"}
+
+
+def test_s8_single_slash_unchanged() -> None:
+    """S8: single-slash path is not affected."""
+    assert parse_kv(["path=/Root/Player"]) == {"path": "/Root/Player"}
+
+
+def test_s8_triple_slash_unchanged() -> None:
+    """S8: triple-slash (UNC-style) is not affected."""
+    assert parse_kv(["path=///share/dir"]) == {"path": "///share/dir"}
+
+
+def test_s8_http_url_unchanged() -> None:
+    """S8: http:// URL starts with scheme, not //, so it is not affected."""
+    assert parse_kv(["url=http://example.com"]) == {"url": "http://example.com"}

@@ -33,6 +33,19 @@ def parse_kv(tokens: list[str]) -> dict[str, Any]:
     return result
 
 
+def _normalize_shell_path(val: str) -> str:
+    """Strip Git Bash double-slash prefix: //foo → /foo.
+
+    Git Bash converts /path → C:/path, so users type //path to prevent it.
+    PowerShell does no such conversion, so //path would reach Unity as-is.
+    Unity hierarchy paths always start with exactly one slash, never two.
+    Safe: HTTP URLs (http://) start after the scheme, not at position 0.
+    """
+    if val.startswith("//") and not val.startswith("///"):
+        return val[1:]
+    return val
+
+
 def _coerce(val: str) -> Any:
     lower = val.lower()
     if lower in ("true", "yes"):
@@ -47,7 +60,7 @@ def _coerce(val: str) -> Any:
         return float(val)
     except ValueError:
         pass
-    return val
+    return _normalize_shell_path(val)
 
 
 def exit_code_for(err: BiomeError | None) -> int:
