@@ -6,9 +6,6 @@ import json
 from contextlib import redirect_stderr, redirect_stdout
 from typing import Any
 
-import pytest
-
-from biome_mcp.cli.app import ToolInfo
 from biome_mcp.cli.handlers import make_call_handler
 from biome_mcp.errors import BiomeError, ErrorCode
 from biome_mcp.models.result import CommandResult
@@ -83,6 +80,6 @@ def test_F26_working_follow():
     handler = make_call_handler(provider)
     out, err, code = _run(handler, ["--follow", "0s", "scene_inspect"])
     assert code == 0
-    lines = [json.loads(l) for l in out.strip().splitlines() if l.strip()]
+    lines = [json.loads(x) for x in out.strip().splitlines() if x.strip()]
     assert len(lines) == 1
     assert lines[0].get("complete") is True

@@ -30,7 +30,7 @@ class TcpSession:
         self._writer: asyncio.StreamWriter | None = None
         self._token = None
 
-    async def __aenter__(self) -> "TcpSession":
+    async def __aenter__(self) -> TcpSession:
         await self._connect()
         self._token = _session_var.set(self)
         return self
@@ -74,6 +74,6 @@ class TcpSession:
         return await frame_read_with_timeout(self._reader, timeout)
 
 
-def get_active_session() -> "TcpSession | None":
+def get_active_session() -> TcpSession | None:
     """Return the session set by the enclosing TcpSession context, or None."""
     return _session_var.get()

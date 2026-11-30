@@ -8,9 +8,8 @@ import json
 import pytest
 
 from biome_mcp.cli.follow import follow_loop, parse_interval
-from biome_mcp.cli.follow_policy import FollowPolicy, _default_is_done
-from biome_mcp.models.result import CommandResult, CommandStatus
-
+from biome_mcp.cli.follow_policy import _default_is_done
+from biome_mcp.models.result import CommandResult
 
 # --- parse_interval F1-F6 ---
 
@@ -69,7 +68,7 @@ def _queue(*responses: CommandResult):
     return call_async
 
 def _lines(buf: io.StringIO) -> list[dict]:
-    return [json.loads(l) for l in buf.getvalue().strip().splitlines() if l.strip()]
+    return [json.loads(x) for x in buf.getvalue().strip().splitlines() if x.strip()]
 
 def _schema_ok(line: dict) -> bool:
     return (
@@ -108,8 +107,8 @@ async def test_F15_three_running_then_done():
     assert code == 0
     assert len(lines) == 4
     assert lines[-1].get("complete") is True
-    assert all(not l.get("complete") for l in lines[:-1])
-    assert all(_schema_ok(l) for l in lines)
+    assert all(not x.get("complete") for x in lines[:-1])
+    assert all(_schema_ok(x) for x in lines)
 
 
 async def test_F16_max_polls():
@@ -184,7 +183,7 @@ async def test_F19_non_json_then_done():
     lines = _lines(buf)
     assert code == 0
     assert len(lines) == 3
-    assert all(_schema_ok(l) for l in lines)
+    assert all(_schema_ok(x) for x in lines)
 
 
 async def test_F20_empty_then_done():

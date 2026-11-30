@@ -1,11 +1,8 @@
 """Integration tests: handlers TCP routing + TcpSession (T7-T9)."""
 from __future__ import annotations
 
-import asyncio
 import struct
 from unittest.mock import AsyncMock, Mock
-
-import pytest
 
 from biome_mcp.cli.connection import ConnectionSpec
 from biome_mcp.cli.follow import follow_loop
@@ -42,7 +39,10 @@ async def test_T7_contextvar_set_during_follow(monkeypatch):
         captured_sessions.append(get_active_session())
         return CommandResult.ok('{"status": "done"}')
 
-    spec = ConnectionSpec(host="127.0.0.1", port=9600, protocol="tcp", app_name="test", source="flag")
+    spec = ConnectionSpec(
+        host="127.0.0.1", port=9600, protocol="tcp",
+        app_name="test", source="flag",
+    )
     async with TcpSession(spec.host, spec.port):
         code = await follow_loop(_capturing_call, "tool", {}, interval=0.0, policy=FollowPolicy())
 

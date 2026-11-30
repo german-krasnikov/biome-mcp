@@ -1,10 +1,8 @@
 """Tests for biome_mcp.lockfile — platform-agnostic lock primitives."""
 import os
 import sys
-from pathlib import Path
 
 import pytest
-
 
 # ── is_pid_alive ──────────────────────────────────────────────────────────────
 
@@ -26,7 +24,7 @@ def test_is_pid_alive_dead_pid_returns_false():
 # ── write_lock_metadata / read_lock_metadata ──────────────────────────────────
 
 def test_read_lock_metadata_roundtrip(tmp_path):
-    from biome_mcp.lockfile import write_lock_metadata, read_lock_metadata, _OPEN_FLAGS
+    from biome_mcp.lockfile import _OPEN_FLAGS, read_lock_metadata, write_lock_metadata
     lock_file = tmp_path / "test.lock"
     fd = os.open(str(lock_file), _OPEN_FLAGS, 0o600)
     try:
@@ -41,7 +39,7 @@ def test_read_lock_metadata_roundtrip(tmp_path):
 
 
 def test_read_lock_metadata_absent_returns_none(tmp_path):
-    from biome_mcp.lockfile import read_lock_metadata, _OPEN_FLAGS
+    from biome_mcp.lockfile import _OPEN_FLAGS, read_lock_metadata
     lock_file = tmp_path / "test.lock"
     fd = os.open(str(lock_file), _OPEN_FLAGS, 0o600)
     try:
@@ -74,7 +72,7 @@ def test_release_lock_removes_lock_file(tmp_path):
 
 
 def test_acquire_lock_writes_metadata(tmp_path):
-    from biome_mcp.lockfile import acquire_lock, release_lock, read_lock_metadata
+    from biome_mcp.lockfile import acquire_lock, read_lock_metadata, release_lock
     meta = {"ppid": os.getppid(), "port": 9500}
     fd = acquire_lock(tmp_path, port=9500, metadata=meta)
     try:

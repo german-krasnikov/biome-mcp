@@ -79,10 +79,13 @@ async def follow_loop(
                     )
                 else:
                     result = await call_async(name, args)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 result = CommandResult.timed_out("poll timed out")
 
-            is_error = result.status in (CommandStatus.FAILED, CommandStatus.CANCELLED, CommandStatus.TIMED_OUT)
+            _err_statuses = (
+                CommandStatus.FAILED, CommandStatus.CANCELLED, CommandStatus.TIMED_OUT,
+            )
+            is_error = result.status in _err_statuses
 
             if is_error:
                 consecutive_errors += 1
@@ -109,7 +112,10 @@ async def follow_loop(
             consecutive_errors = 0
             done = policy.is_done(result) or (max_polls is not None and poll >= max_polls)
             fmt = policy.format_line
-            line_str = fmt(poll, result, done) if fmt is not None else _default_format_line(poll, result, done)
+            if fmt is not None:
+                line_str = fmt(poll, result, done)
+            else:
+                line_str = _default_format_line(poll, result, done)
             print(line_str, file=out, flush=True)
             if done:
                 return 0
@@ -117,7 +123,10 @@ async def follow_loop(
 
     except (KeyboardInterrupt, asyncio.CancelledError):
         print(
-            json.dumps({"poll": poll, "status": "interrupted", "text": "", "interrupted": True, "ts": time.time()}),
+            json.dumps({
+                "poll": poll, "status": "interrupted",
+                "text": "", "interrupted": True, "ts": time.time(),
+            }),
             file=out,
             flush=True,
         )

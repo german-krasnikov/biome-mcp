@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     from biome_mcp.models.result import CommandResult
 
 
-def _default_is_done(result: "CommandResult") -> bool:
+def _default_is_done(result: CommandResult) -> bool:
     """True when result.text is JSON with status in {"done","complete","finished"}.
 
     Terminal statuses: see dsl/follow/completion.examples
@@ -28,10 +28,10 @@ def _default_is_done(result: "CommandResult") -> bool:
 @dataclass
 class FollowPolicy:  # dsl/models/follow-policy.data-contract
     # Completion detection — override for non-JSON protocols
-    is_done: Callable[["CommandResult"], bool] = field(default=_default_is_done)
+    is_done: Callable[[CommandResult], bool] = field(default=_default_is_done)
 
     # Output format — None = default JSON-lines. Signature: (poll, result, is_final) -> str
-    format_line: Callable[[int, "CommandResult", bool], str] | None = None
+    format_line: Callable[[int, CommandResult, bool], str] | None = None
 
     # Clamp user-supplied interval to [min, max] seconds
     interval_bounds: tuple[float, float] = (0.0, 3600.0)

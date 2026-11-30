@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -57,7 +57,7 @@ class _FakeBridge(HeartbeatMixin):
 @pytest.mark.asyncio
 async def test_start_heartbeat_creates_task():
     bridge = _FakeBridge()
-    loop = asyncio.get_running_loop()
+    asyncio.get_running_loop()  # ensure loop exists
     bridge.start_heartbeat(interval=999.0)
     assert bridge._heartbeat_task is not None
     assert not bridge._heartbeat_task.done()

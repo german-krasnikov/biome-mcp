@@ -6,9 +6,7 @@ import io
 import json
 from contextlib import redirect_stderr, redirect_stdout
 from typing import Any
-from unittest.mock import AsyncMock, patch
-
-import pytest
+from unittest.mock import patch
 
 from biome_mcp.cli.app import BiomeCLI
 from biome_mcp.cli.follow import follow_loop
@@ -43,7 +41,7 @@ class FakeAsyncProvider(FakeToolProvider):
 
 
 def _lines(buf: io.StringIO) -> list[dict]:
-    return [json.loads(l) for l in buf.getvalue().strip().splitlines() if l.strip()]
+    return [json.loads(x) for x in buf.getvalue().strip().splitlines() if x.strip()]
 
 
 async def test_G1_custom_is_done():
@@ -60,7 +58,9 @@ async def test_G1_custom_is_done():
 
 
 async def test_G2_custom_format_line():
-    fmt = lambda poll, result, final: f"[{poll}] {result.text}"
+    def fmt(poll, result, final):
+        return f"[{poll}] {result.text}"
+
     policy = FollowPolicy(format_line=fmt)
     buf = io.StringIO()
     code = await follow_loop(
@@ -87,7 +87,7 @@ async def test_G3_max_retries_suppresses_then_fails():
     lines = _lines(buf)
     assert code == 1
     assert len(lines) == 3
-    assert all(l.get("error") is True for l in lines)
+    assert all(x.get("error") is True for x in lines)
     assert lines[0].get("retry") == 1
     assert lines[1].get("retry") == 2
     assert "retry" not in lines[2]  # fatal — no retry key
@@ -118,7 +118,8 @@ async def test_G4_interval_bounds_clamp():
     async def _fake_sleep(secs):
         sleep_calls.append(secs)
 
-    provider = FakeAsyncProvider([CommandResult.ok("running"), CommandResult.ok('{"status": "done"}')])
+    responses = [CommandResult.ok("running"), CommandResult.ok('{"status": "done"}')]
+    provider = FakeAsyncProvider(responses)
     with patch("asyncio.sleep", side_effect=_fake_sleep):
         buf = io.StringIO()
         code = await follow_loop(

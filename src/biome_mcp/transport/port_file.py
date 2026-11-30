@@ -10,8 +10,8 @@ logic that is identical across Unity, Godot, and Unreal (P7: one fact, one place
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 from biome_mcp.lockfile import is_pid_alive
 
