@@ -115,6 +115,81 @@ def read_pid_from_port_file(
     return candidates[0][1]
 
 
+def find_newest_port_for_project(
+    ports_dir: Path,
+    project_path: str | Path | None = None,
+    cwd: Path | None = None,
+    project_markers: list[str] | None = None,
+) -> int | None:
+    """Return the best available port for the given project.
+
+    Priority:
+    1. Longest-prefix project path match (most specific)
+    2. CWD-detected project path match (if project_markers supplied)
+    3. Newest mtime among alive entries (tiebreak: highest port)
+
+    Dead-PID port files are unlinked as a side-effect.
+    Returns None when no live port files exist.
+    """
+    if not ports_dir.exists():
+        return None
+
+    expected = canonical_project_path(project_path) if project_path is not None else None
+
+    # Detect project from CWD if markers supplied and no explicit project_path
+    if expected is None and cwd is not None and project_markers:
+        for directory in [cwd, *cwd.parents]:
+            for marker in project_markers:
+                if "*" in marker:
+                    if any(directory.glob(marker)):
+                        expected = canonical_project_path(directory)
+                        break
+                elif (directory / marker).exists():
+                    expected = canonical_project_path(directory)
+                    break
+            if expected:
+                break
+
+    alive: list[tuple[float, int, int]] = []  # (mtime, port, path_len)
+    for f in ports_dir.glob("*.port"):
+        try:
+            port = int(f.stem)
+            lines = read_port_file_lines(f, max_lines=2)
+            if not lines:
+                continue
+            pid = int(lines[0])
+        except (ValueError, IndexError):
+            continue
+        if not is_pid_alive(pid):
+            with __import__("contextlib").suppress(OSError):
+                f.unlink()
+            continue
+        try:
+            mtime = f.stat().st_mtime
+        except OSError:
+            mtime = 0.0
+        file_project = lines[1].strip() if len(lines) > 1 and lines[1].strip() else None
+        path_len = 0
+        if expected is not None and file_project:
+            canon = canonical_project_path(file_project)
+            if canon == expected or expected.startswith(canon + os.sep):
+                path_len = len(canon)
+        alive.append((mtime, port, path_len))
+
+    if not alive:
+        return None
+
+    if expected is not None:
+        project_matches = [(mtime, port, pl) for mtime, port, pl in alive if pl > 0]
+        if project_matches:
+            project_matches.sort(key=lambda t: (t[2], t[0], t[1]), reverse=True)
+            return project_matches[0][1]
+
+    # Newest mtime wins (tiebreak: highest port)
+    alive.sort(key=lambda t: (t[0], t[1]), reverse=True)
+    return alive[0][1]
+
+
 def read_port_for_pid(
     pid: int,
     ports_dir: Path,

@@ -6,6 +6,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from biome_mcp.lockfile import is_pid_alive
+
 if TYPE_CHECKING:
     from .app_profile import AppProfile
 
@@ -29,11 +31,16 @@ def remove_port_file(port: int, profile: AppProfile) -> None:
     p.unlink(missing_ok=True)
 
 
-def iter_port_files(profile: AppProfile) -> Iterator[tuple[int, int | None, str | None]]:
+def iter_port_files(profile: AppProfile) -> Iterator[tuple[int, int | None, str | None, float]]:
+    """Yield (port, pid, project_path, mtime) for each live port file.
+
+    Dead-PID files are unlinked as a side-effect (passive stale cleanup).
+    No ordering guarantee — caller sorts by mtime when needed.
+    """
     d = ports_dir(profile)
     if not d.exists():
         return
-    for f in sorted(d.glob("*.port")):
+    for f in d.glob("*.port"):
         try:
             port_val = int(f.stem)
         except ValueError:
@@ -45,4 +52,11 @@ def iter_port_files(profile: AppProfile) -> Iterator[tuple[int, int | None, str 
             pid = int(lines[0].strip())
             if len(lines) > 1 and lines[1].strip():
                 project_path = lines[1].strip()
-        yield port_val, pid, project_path
+        if pid is not None and not is_pid_alive(pid):
+            with contextlib.suppress(OSError):
+                f.unlink()
+            continue
+        mtime = 0.0
+        with contextlib.suppress(OSError):
+            mtime = f.stat().st_mtime
+        yield port_val, pid, project_path, mtime

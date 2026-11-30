@@ -15,6 +15,9 @@ class AppProfile:  # dsl/models/app-profile.data-contract
     env_aliases: tuple[tuple[str, str], ...] = ()
     # Mapping (LEGACY_ENV_VAR, SUFFIX) checked before canonical BIOME_{APP}_SUFFIX.
     # Example: (("UNITY_MCP_PORT", "PORT"), ("UNITY_MCP_HOST", "HOST"))
+    project_markers: tuple[str, ...] = ()
+    # Filenames/patterns that identify a project root when walking up from CWD.
+    # Example: ("ProjectSettings/ProjectVersion.txt",) for Unity, ("project.godot",) for Godot
 
     def __post_init__(self) -> None:
         if not self.app_name:

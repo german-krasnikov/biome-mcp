@@ -29,7 +29,7 @@ def test_s15_merge_lockfiles_and_port_files(tmp_path: Path) -> None:
     write_port_file(6401, 222, profile)
 
     with (
-        patch("biome_mcp.cli.discovery.is_pid_alive", return_value=True),
+        patch("biome_mcp.cli.ports.is_pid_alive", return_value=True),
         patch(
             "biome_mcp.cli.discovery.list_servers",
             return_value=[
@@ -51,7 +51,7 @@ def test_s15_dedup_by_port(tmp_path: Path) -> None:
     write_port_file(6400, 333, profile)
 
     with (
-        patch("biome_mcp.cli.discovery.is_pid_alive", return_value=True),
+        patch("biome_mcp.cli.ports.is_pid_alive", return_value=True),
         patch(
             "biome_mcp.cli.discovery.list_servers",
             return_value=[{"port": 6400, "pid": 111, "lock_path": Path("x")}],
@@ -68,7 +68,7 @@ def test_s15_stale_port_file_filtered(tmp_path: Path) -> None:
     write_port_file(6400, 99999, profile)
 
     with (
-        patch("biome_mcp.cli.discovery.is_pid_alive", return_value=False),
+        patch("biome_mcp.cli.ports.is_pid_alive", return_value=False),
         patch("biome_mcp.cli.discovery.list_servers", return_value=[]),
     ):
         result = discover_instances(profile)

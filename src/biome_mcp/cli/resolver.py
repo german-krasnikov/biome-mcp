@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-from biome_mcp.server_control import is_pid_alive, list_servers
+from biome_mcp.server_control import list_servers
 
 from ._constants import CLI_CONFIG_FILENAME
 from .app_config import AppConfig
@@ -23,6 +24,22 @@ def _is_path_prefix(cwd: str, prefix: str) -> bool:
     pre_n = os.path.normcase(os.path.normpath(prefix))
     sep = os.path.normcase(os.sep)
     return cwd_n == pre_n or cwd_n.startswith(pre_n + sep)
+
+
+def _detect_project_from_cwd(profile: AppProfile) -> str | None:
+    """Walk up from CWD looking for engine project markers defined in profile."""
+    markers = getattr(profile, "project_markers", ())
+    if not markers:
+        return None
+    cwd = Path.cwd()
+    for directory in [cwd, *cwd.parents]:
+        for marker in markers:
+            if "*" in marker:
+                if any(directory.glob(marker)):
+                    return str(directory)
+            elif (directory / marker).exists():
+                return str(directory)
+    return None
 
 
 class ConnectionResolver:
@@ -58,28 +75,28 @@ class ConnectionResolver:
         return self._spec(p.default_host, p.default_port, "default")
 
     def _resolve_port_file(self, p: AppProfile, project_path: str | None) -> ConnectionSpec | None:
-        candidates = [
-            (port_val, pid, pp)
-            for port_val, pid, pp in iter_port_files(p)
-            if pid is None or is_pid_alive(pid)
-        ]
+        # iter_port_files now handles alive-check and passive cleanup internally
+        candidates = list(iter_port_files(p))
         if not candidates:
             return None
 
-        if project_path:
+        effective_project = project_path or _detect_project_from_cwd(p)
+
+        if effective_project:
             # Prefer longest-matching prefix (most specific project path)
             matches = [
-                (len(os.path.normpath(pp)), port_val)
-                for port_val, pid, pp in candidates
-                if pp and _is_path_prefix(project_path, pp)
+                (len(os.path.normpath(pp)), mtime, port_val)
+                for port_val, _pid, pp, mtime in candidates
+                if pp and _is_path_prefix(effective_project, pp)
             ]
             if matches:
                 matches.sort(reverse=True)
-                _, port_val = matches[0]
+                _, _, port_val = matches[0]
                 return self._spec(p.default_host, port_val, "port_file")
 
-        # Fall back to first alphabetically alive (sorted by iter_port_files)
-        port_val, _, _ = candidates[0]
+        # No project match → newest mtime wins (tiebreak: highest port number)
+        candidates.sort(key=lambda t: (t[3], t[0]), reverse=True)
+        port_val = candidates[0][0]
         return self._spec(p.default_host, port_val, "port_file")
 
     def resolve_all(self) -> list[ConnectionSpec]:

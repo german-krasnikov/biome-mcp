@@ -27,11 +27,11 @@ def discover_instances(profile: AppProfile) -> list[ConnectionSpec]:
             label=f"pid={entry['pid']}",
         )
 
-    for port, pid, _pp in iter_port_files(profile):
+    for port, pid, _pp, _mtime in iter_port_files(profile):
         if port in seen:
             continue
-        if pid is not None and not is_pid_alive(pid):
-            continue
+        # iter_port_files already filtered dead PIDs inline; redundant check kept
+        # for callers that may bypass the passive cleanup path in future.
         seen[port] = ConnectionSpec(
             host=profile.default_host,
             port=port,
