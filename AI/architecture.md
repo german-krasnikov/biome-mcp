@@ -287,12 +287,38 @@ Browser, Cocos, Godot, libGDX, Unreal и Unity используют один с�
 
 ### KPI, измерения и критерии приёмки
 
+#### Практики официального руководства MCP
+
+| Возможность | Контракт общего сервера | Что проверить |
+|---|---|---|
+| Поиск с постепенным раскрытием | Хост выбирает, какие схемы показать модели. Прямой профиль предоставляет типизированный каталог. В компактном профиле `discover_tools` находит имя, а `tool_help` показывает краткую сигнатуру. Вызов `tool_help(tool="…", full=true)` возвращает JSON-дескриптор выбранного инструмента в текстовом блоке. Дескриптор берётся из доступного модели каталога FastMCP для согласованной версии протокола. | Стоимость первоначального каталога и одной выбранной карточки; сохранность обязательных полей, enum и вложенных ограничений; первый предметный вызов с правильными аргументами. [Client Best Practices](https://modelcontextprotocol.io/docs/2026-07-28/develop/clients/client-best-practices#progressive-tool-discovery) |
+| Программные вызовы | Клиент может соединять прямые MCP-инструменты через типизированные данные в песочнице хоста. FastMCP 4.2.6 предоставляет экспериментальный `CodeModeClient`. Для инструмента с объявленной `outputSchema` сервер возвращает соответствующий `structuredContent`. Тест прямого клиента валидирует ответ по этой схеме. Тест `CodeModeClient` передаёт полученное значение во второй инструмент и проверяет остановку цепочки при ошибке первого. [Интеграционные тесты](../tests/mcp/test_code_mode.py) | Сравнить прямые вызовы, применимый batch и клиентскую композицию на одной задаче. Отдельно учесть размеры скрипта, промежуточных результатов, показанных модели, финального вывода и число реально дошедших до сервера вызовов. Успех подтверждает независимая проверка данных. [Программные вызовы](https://modelcontextprotocol.io/docs/2026-07-28/develop/clients/client-best-practices#execution-architecture) · [Схемы результата](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#output-schema) · [FastMCP 4.2.6](https://github.com/PrefectHQ/fastmcp/releases/tag/v4.2.6) |
+| Кэш каталога и навыки | Стабильный порядок дескрипторов помогает хосту переиспользовать схемы. Для каталогов с TTL и поддержкой подписок изменение списка требует обновления у клиента. Навык доступен по запросу через расширение Skills либо как ресурс или prompt. | При включённом клиентском кэше повтор того же запроса в пределах TTL экономит RPC. После уведомления клиент получает новый каталог. На клиенте с поддерживаемым каналом выполнить пример из полученного навыка. [Кэширование](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching) · [Расширение Skills](https://modelcontextprotocol.io/extensions/skills/overview) |
+
+#### Общие KPI фреймворка
+
+Единица сравнения — пользовательская задача с одинаковым начальным состоянием, бюджетом попыток и независимой проверкой результата. Адаптер предоставляет фикстуру и проверку состояния. Роли операций (поиск, справка, чтение, изменение, проверка) одинаковы для всех адаптеров. Допустимые способы решения задаются условиями задачи до прогона.
+
+| Показатель | Как измерять |
+|---|---|
+| Доля подтверждённых задач | Число задач, прошедших независимую проверку, делить на число начатых задач. Таймауты и ошибки остаются в знаменателе. Для записи проверять цель и побочные изменения. Рядом показывать долю успехов с первой попытки. |
+| Токены на подтверждённую задачу | Сумму входа и выхода модели по всем попыткам группы делить на число подтверждённых задач. Поиск, получение навыка, справка и повторы входят в расход. Указывать долю попыток с полным usage и отдельно категории кэша по правилам провайдера. При неполном учёте или нуле успехов результат не определён. |
+| Сквозное время задачи | От передачи задания хосту до независимой проверки или окончательного отказа, включая повторы. Показывать медиану, p95, размер выборки и таймауты. При малой выборке публиковать наблюдения и максимум. Холодный запуск до первого проверенного чтения измерять отдельной серией. |
+
+Для объяснения результата собирать число клиентских RPC по роли, долю правильных первых предметных вызовов и размер полного обмена при фиксированном токенизаторе. Для ограниченных выдач проверять восстановление запрошенных данных по ID и продолжениям. Для навыка считать его загрузку и последующие вызовы в обеих сравниваемых группах, когда они фактически происходят. Потеря данных или посторонняя запись проваливает сценарий.
+
+Сравнивать парные прогоны базовой и новой версий на одном хосте, модели, транспорте и снимке данных. Публиковать результат по типу задачи и размеру каталога. Портфельный показатель требует явных весов сценариев. Middleware FastMCP измеряет RPC. Для usage нужен журнал хоста, для подтверждения результата — проверяющая фикстура. [Сбор RPC](../src/biome_mcp/mcp/metrics.py) · [Подсчёт расхода](../tests/model_task_scoring.py)
+
+#### Замеры на эталонных адаптерах
+
 Приёмка от 4 декабря измеряет целые JSON-RPC ответы на `tools/list` по stdio с токенизатором `o200k_base`. Допуск — **не более 5% токенов полного каталога** и четыре инструмента в компактном профиле. Деревья взяты из работающих Cocos Creator 3.8.8 и libGDX 1.14.2. Компактные текстовые строки включают стабильные ID.
 
 | Адаптер | Полный → компактный каталог, токены | Экономия каталога | Полное JSON-дерево → компактное дерево, токены |
 |---|---:|---:|---:|
 | Cocos | 15 136 → 555 | 96,3% | 760 → 300 |
 | libGDX | 17 465 → 556 | 96,8% | 434 → 121 |
+
+После добавления `tool_help(full=true)` повторный stdio-аудит измерил 568 токенов компактного листинга Cocos и 569 у libGDX. Полная карточка дерева по отдельному запросу заняла 265 и 367 токенов соответственно, включая оболочку JSON-RPC. Для обоих адаптеров аудит сверяет карточку с дескриптором из полного листинга. [Стенд](../tests/live_engine_efficiency.py)
 
 В компактном профиле и CLI обычный обзор ограничен 50 узлами. Для выбранной ветки доступны глубина и страницы прямых детей. В CLI это `tree --children --root ID --limit N --json`, затем тот же запрос с `--cursor`. В libGDX параметр `--world` выбирает 3D-мир. Текст сообщает причину неполноты, JSON сохраняет поля продолжения даже при выборе отдельных полей. Результат с `stale_cursor` требует начать ветку заново. Полный профиль сохраняет типизированный API движка. [Команды для повторения](../tests/README.live-engine-efficiency.md)
 
@@ -355,9 +381,28 @@ Variable refs (`$step_id.field`) chain results without LLM round-trips.
 `ns: tool(p1,p2) | ...`, capped at `max_catalog_chars=800`) with optional batch and
 `# Namespaces` hints. Tool schemas stay on the server side.
 In the compact engine profile, `discover_tools` searches names, categories and summaries,
-`tool_help` describes one signature, and `read_game_tool` / `edit_game_tool` dispatch
-to the typed handler. Full-profile clients can still call the original tools directly.
-The stdio measurements above cover this four-tool profile.
+`tool_help` describes one signature. Pass `{"tool":"get_scene_tree","full":true}` to read
+the selected MCP descriptor, including its input schema and any declared output schema.
+`read_game_tool` and `edit_game_tool` dispatch to the typed handler.
+
+For programmatic composition, start the adapter with `serve --profile full`. Install
+`fastmcp[code-mode]==4.2.6` in the client environment and wrap the configured
+FastMCP `Client` in `fastmcp.experimental.client.code_mode.CodeModeClient`. In its
+`execute` script, `await call_tool(...)` returns the unwrapped structured value.
+For example, the following script consumes the typed records fixture and returns one value
+to the host. [Executable integration test](../tests/mcp/test_code_mode.py)
+
+```python
+rows = (await call_tool("records", {"collection": "scores"}))["rows"]
+best = rows[0]
+for row in rows:
+    if row["score"] > best["score"]:
+        best = row
+return (await call_tool("details", {"key": best["key"]}))["value"]
+```
+
+The ordinary Biome server installation serves both clients.
+The stdio catalog measurements apply to the compact four-tool profile.
 
 ### Cursor pagination (PageSpec / PageResult)
 

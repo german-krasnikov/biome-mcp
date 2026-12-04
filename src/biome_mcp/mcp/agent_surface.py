@@ -4,18 +4,21 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from contextvars import ContextVar
 from typing import Any, Literal
 
+from fastmcp import Context
 from fastmcp.exceptions import ToolError
 from fastmcp.tools import Tool, ToolResult
 from mcp_types import TextContent, ToolAnnotations
 from pydantic import JsonValue
 
+from biome_mcp.mcp.agent_catalog import AGENT_TOOLS as AGENT_TOOLS
+from biome_mcp.mcp.agent_catalog import AgentCatalog
 from biome_mcp.mcp.cache import ETagStore
 from biome_mcp.mcp.compose import CompactMCP
 
 Output = Literal["text", "json"]
-AGENT_TOOLS = frozenset({"discover_tools", "tool_help", "read_game_tool", "edit_game_tool"})
 
 
 def json_line(value: Any) -> str:
@@ -104,13 +107,22 @@ class AgentMCP(CompactMCP):
         super().__init__(*args, **kwargs)
         self.catalog = catalog
         self.compact = compact
+        self._agent_catalog = AgentCatalog()
+        self._listing = ContextVar("agent_catalog_listing", default=False)
         self.etags = ETagStore()
 
     async def list_tools(self, *, run_middleware: bool = True) -> Sequence[Tool]:
-        tools = await super().list_tools(run_middleware=run_middleware)
-        if self.compact and not run_middleware:
-            return [tool for tool in tools if tool.name in AGENT_TOOLS]
-        return tools
+        if not self.compact or (not run_middleware and self._listing.get()):
+            return await super().list_tools(run_middleware=run_middleware)
+        # FastMCP re-enters this method inside its listing middleware. Keep one
+        # authorized catalog in that chain (including any response cache), then
+        # project the result for this caller.
+        token = self._listing.set(True)
+        try:
+            tools = await super().list_tools(run_middleware=run_middleware)
+        finally:
+            self._listing.reset(token)
+        return await self._agent_catalog.list_tools(tools)
 
     def discover(
         self, query: str = "", category: str = "", offset: int = 0, limit: int = 20
@@ -310,8 +322,12 @@ class AgentMCP(CompactMCP):
             return _text(self.discover(query, category, offset, limit))
 
         @self.tool(annotations=read, output_schema=None)
-        def tool_help(tool: str) -> ToolResult:
-            """Show a single engine tool's typed parameters, defaults and effect."""
+        async def tool_help(tool: str, ctx: Context, full: bool = False) -> ToolResult:
+            """Show one engine tool's signature, or its full MCP descriptor as JSON."""
+            if full:
+                if tool not in self.catalog:
+                    raise ToolError(f"Unknown tool {tool}")
+                return _text(json_line(await self._agent_catalog.descriptor(tool, ctx)))
             return _text(self.help_text(tool))
 
         @self.tool(annotations=read, output_schema=None)

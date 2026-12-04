@@ -128,15 +128,21 @@ def catalog_improvement(full_wire, compact_wire):
     assert compact[1] * 20 <= full[1], f"catalog exceeds 5% of {full[1]} tokens: {compact[1]}"
 
 
-async def catalog_audit(executable):
+async def catalog_audit(executable, sample_tool):
     async with session(executable, os.environ, "serve", "--profile", "full") as full:
         tools = await full.list_tools()
         assert tools.tools and not ADVERTISED.intersection(t.name for t in tools.tools)
         full_wire = full.last_response
+        descriptor = next(t for t in tools.tools if t.name == sample_tool)
     async with session(executable, os.environ) as compact:
         tools = await compact.list_tools()
         assert {t.name for t in tools.tools} == ADVERTISED
         catalog_improvement(full_wire, compact.last_response)
+        card = await call(compact, "tool_help", tool=sample_tool, full=True)
+        assert json.loads(plain(card)) == descriptor.model_dump(
+            mode="json", by_alias=True, exclude_none=True,
+        )
+        measure("MCP requested descriptor", compact.last_response)
 
 
 async def cli(executable, env, *arguments):
@@ -493,7 +499,8 @@ async def main():
         await audit_wide_cocos(args.project.resolve(strict=True), executable)
         return
     if args.catalog_only:
-        await catalog_audit(executable)
+        sample_tool = "get_world_tree" if args.engine == "libgdx" else "get_scene_tree"
+        await catalog_audit(executable, sample_tool)
         return
     if args.engine == "cocos":
         if args.project is None:

@@ -8,6 +8,7 @@ from contextvars import ContextVar
 
 from fastmcp.server.middleware import Middleware
 
+from biome_mcp.mcp.agent_surface import AGENT_TOOLS, AgentMCP
 from biome_mcp.metrics import MetricsCollector
 
 
@@ -46,7 +47,16 @@ class ToolMetrics(Middleware):
             self._calling_tool.reset(token)
 
     async def on_list_tools(self, context, call_next):
+        # Discovery can consult the authorized catalog inside a tools/call.
+        if self._calling_tool.get():
+            return await call_next(context)
         with self._request("tools/list"):
             tools = await call_next(context)
-            self.collector.observe("mcp.tools/list.count", len(tools))
+            server = context.fastmcp_context.fastmcp
+            # AgentMCP projects the authorized list after response caching.
+            count = (
+                sum(tool.name in AGENT_TOOLS for tool in tools)
+                if isinstance(server, AgentMCP) and server.compact else len(tools)
+            )
+            self.collector.observe("mcp.tools/list.count", count)
             return tools
