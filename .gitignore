@@ -1,6 +1,5 @@
-# Keep working plans local except the requested MCP research and acceptance records.
-/Plans/*
-!/Plans/MCPImprove/
+# Local planning and acceptance records
+/Plans/
 
 # Python
 __pycache__/
