@@ -59,13 +59,25 @@ def host_failure(code, stdout, stderr):
 
 
 async def run_host(args, profile, prompt, client_dir, project):
+    return await run_stdio_host(
+        args,
+        PREFIX + prompt,
+        client_dir,
+        ["serve", "--profile", profile],
+        {"LIBGDX_MCP_PROJECT_PATH": str(project)},
+    )
+
+
+async def run_stdio_host(args, prompt, client_dir, server_args, env):
+    if any(not key.isascii() or not key.isidentifier() for key in env):
+        raise ValueError("MCP environment names must be ASCII identifiers")
     answer_path = client_dir / "answer.json"
     setting = {
         f"projects.{json.dumps(str(client_dir))}.trust_level": "trusted",
         "model_reasoning_effort": "low",
         "mcp_servers.engine.command": str(args.cli),
-        "mcp_servers.engine.args": ["serve", "--profile", profile],
-        "mcp_servers.engine.env.LIBGDX_MCP_PROJECT_PATH": str(project),
+        "mcp_servers.engine.args": server_args,
+        **{f"mcp_servers.engine.env.{key}": value for key, value in env.items()},
         "mcp_servers.engine.required": True,
         "mcp_servers.engine.startup_timeout_sec": 60,
         "mcp_servers.engine.default_tools_approval_mode": "approve",
@@ -90,7 +102,7 @@ async def run_host(args, profile, prompt, client_dir, project):
     ]
     for key, value in setting.items():
         command.extend(["-c", f"{key}={json.dumps(value)}"])
-    command.append(PREFIX + prompt)
+    command.append(prompt)
     proc = await asyncio.create_subprocess_exec(
         *command,
         stdin=asyncio.subprocess.DEVNULL,
