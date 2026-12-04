@@ -275,6 +275,8 @@ Architect проектирует каждый Stage отдельно. План �
 
 С версии **biome-mcp 0.2.0** обычная установка закрепляет `fastmcp==4.2.6`. `CompactMCP` наследует `fastmcp.FastMCP`, а `AgentMCP` добавляет компактную выдачу. Профиль выбирается в момент запуска. Прямые вызовы, сериализация, расширения и транспорты обслуживаются одним сервером. Для встроенных типов протокола используется пакет MCP, который устанавливает FastMCP. [FastMCP 4.2.6](https://github.com/PrefectHQ/fastmcp/releases/tag/v4.2.6)
 
+Browser, Cocos, Godot, libGDX, Unreal и Unity используют один серверный backend. В Playable CLI и UPM-пакет Unity закреплены на общей ревизии. Версии пакетов, выбор профиля и проверенные сценарии приведены в [приёмке адаптеров](../Plans/MCPImprove/ecosystem-rollout.md).
+
 | Направление MCP | Что предоставляет FastMCP | Что использует Biome и что ещё предстоит |
 |---|---|---|
 | Агентные сообщения | Прогресс запроса, фоновые Tasks с `fastmcp[tasks]` и `TasksExtension`. Экспериментальный пакет Events поддерживает опрос и поток событий. [Tasks](https://gofastmcp.com/docs/servers/tasks) · [Events](https://gofastmcp.com/docs/servers/events) | Для обычного batch адаптер передаёт `RequestProgressReporter(ctx.report_progress)` в `BatchExecutor(on_progress=...)`. Хранилище фоновых заданий, отмена и возобновление после рестарта остаются задачей конкретного адаптера. Доставка webhook пока отсутствует и в FastMCP. |
