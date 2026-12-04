@@ -1,12 +1,18 @@
 DSL 1
 ENUM CommandStatus ok|invalid_args|failed|cancelled|timed_out|pending_input|unknown
 
+RECORD ResourceRef
+  uri: string
+  name: string
+  mime_type: string
+END
+
 RECORD CommandResult
   status: CommandStatus
   text: string
   data: any NULLABLE
   complete: bool
   error_code: string NULLABLE
-  resource_links: list<ResourceRef>
+  resource_links: [ResourceRef]
   hint: string NULLABLE
 END

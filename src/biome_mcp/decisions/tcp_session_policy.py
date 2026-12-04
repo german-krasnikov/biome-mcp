@@ -1,4 +1,4 @@
-# Generated from tcp-session.logic
+# Generated from dsl/services/tcp-session.logic
 # source-sha256=57237101ef4abf5388ddf95fb9f577a6da1de941dfe2f32fffed55fc5257382a
 # Edit the source, then run biome generate.
 

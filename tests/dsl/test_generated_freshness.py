@@ -3,12 +3,16 @@ from __future__ import annotations
 
 import hashlib
 import re
+from dataclasses import fields
 from pathlib import Path
 
 import pytest
 
+from biome_mcp.batch import model as batch_model
+from biome_mcp.models import resource_ref, result
+from biome_mcp.models.generated import command_result, parsed_arg
+
 REPO = Path(__file__).resolve().parents[2]
-DECISIONS_DIR = REPO / "src" / "biome_mcp" / "decisions"
 GENERATED_DIR = REPO / "src" / "biome_mcp" / "models" / "generated"
 
 SHA_RE = re.compile(r"source-sha256=([0-9a-f]{64})")
@@ -44,11 +48,37 @@ def test_logic_generated_fresh(source_rel: str, gen_rel: str) -> None:
     assert embedded == actual, (
         f"Stale generated file {gen_rel}: "
         f"embedded sha256={embedded[:12]}…, source sha256={actual[:12]}…. "
-        f"Regenerate with: biome logic generate --source {source_rel}"
+        f"Regenerate with: biome generate --project {REPO}"
     )
 
 
-def test_generated_models_exist() -> None:
-    py_files = list(GENERATED_DIR.glob("*.py"))
-    non_init = [f for f in py_files if f.name != "__init__.py"]
-    assert len(non_init) >= 10, f"Expected ≥10 generated model files, got {len(non_init)}"
+MODEL_FILES = sorted(p for p in GENERATED_DIR.glob("*.py") if p.name != "__init__.py")
+
+
+@pytest.mark.parametrize("generated", MODEL_FILES, ids=[p.stem for p in MODEL_FILES])
+def test_model_input_sha(generated: Path) -> None:
+    source = REPO / "dsl" / "models" / (generated.stem.replace("_", "-") + ".data-contract")
+    assert _extract_sha(generated) == _source_sha(source)
+
+
+@pytest.mark.parametrize(
+    ("generated", "runtime"),
+    [
+        (command_result.CommandStatus, result.CommandStatus),
+        (parsed_arg.LexicalKind, batch_model.LexicalKind),
+    ],
+)
+def test_generated_enums_match_runtime_values(generated, runtime) -> None:
+    assert {member.value for member in generated} == {member.value for member in runtime}
+
+
+@pytest.mark.parametrize(
+    ("generated", "runtime"),
+    [
+        (command_result.CommandResult, result.CommandResult),
+        (command_result.ResourceRef, resource_ref.ResourceRef),
+        (parsed_arg.ParsedArg, batch_model.ParsedArg),
+    ],
+)
+def test_generated_models_match_runtime_fields(generated, runtime) -> None:
+    assert {field.name for field in fields(generated)} == {field.name for field in fields(runtime)}

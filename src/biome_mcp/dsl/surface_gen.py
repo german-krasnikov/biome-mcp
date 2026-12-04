@@ -33,13 +33,13 @@ def generate(surfaces_dir: Path, out_path: Path) -> str:
     return "\n".join(lines)
 
 
-def main() -> None:
+def main(*, check: bool = False) -> None:
     repo = Path(__file__).resolve().parents[3]
     surfaces_dir = repo / "dsl" / "surfaces"
     out_path = repo / "src" / "biome_mcp" / "surfaces" / "__init__.py"
     content = generate(surfaces_dir, out_path)
-    if "--check" in sys.argv:
-        if not out_path.exists() or out_path.read_text(encoding="utf-8") != content:
+    if check:
+        if not out_path.exists() or out_path.read_bytes() != content.encode("utf-8"):
             print(f"stale: {out_path.relative_to(repo)}", file=sys.stderr)
             sys.exit(1)
         print("surfaces up to date")
@@ -50,4 +50,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(check="--check" in sys.argv)

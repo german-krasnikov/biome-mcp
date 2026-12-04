@@ -1,4 +1,4 @@
-# Generated from param-spec.data-contract
+# Generated from dsl/models/param-spec.data-contract
 # source-sha256=72fcd0053b0a324864e36872329274f8ebc7510d00da20a106b99f014f5b7b2b
 # Edit the source, then run biome generate.
 

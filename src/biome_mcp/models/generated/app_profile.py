@@ -1,4 +1,4 @@
-# Generated from app-profile.data-contract
+# Generated from dsl/models/app-profile.data-contract
 # source-sha256=e562a4f23539f9e88ec0b32dbffc7ac1ae9fd3a37e471a9b3630ddef6a0a48e7
 # Edit the source, then run biome generate.
 

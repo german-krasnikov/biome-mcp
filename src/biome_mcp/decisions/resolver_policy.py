@@ -1,4 +1,4 @@
-# Generated from resolver.logic
+# Generated from dsl/services/resolver.logic
 # source-sha256=1043a709fe26f67fb5b4f824f93e48b259e557292e27de394d9bc5cd2d42ffe7
 # Edit the source, then run biome generate.
 

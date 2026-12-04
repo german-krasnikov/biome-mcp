@@ -1,0 +1,20 @@
+TOOLCHAIN 3f74e7c491fd988029e712ba03f0ee6e3186adbe
+
+# Standalone policies imported by the Python runtime.
+GENERATE circuit-breaker logic generate --source {dir}/dsl/services/circuit-breaker.logic --contract {dir}/dsl/services/circuit-breaker.contract --target "py {dir}/src/biome_mcp/decisions/circuit_breaker_policy.py" --standalone
+GENERATE resolver logic generate --source {dir}/dsl/services/resolver.logic --contract {dir}/dsl/services/resolver.contract --target "py {dir}/src/biome_mcp/decisions/resolver_policy.py" --standalone
+GENERATE tcp-session logic generate --source {dir}/dsl/services/tcp-session.logic --contract {dir}/dsl/services/tcp-session.contract --target "py {dir}/src/biome_mcp/decisions/tcp_session_policy.py" --standalone
+GENERATE follow-policy logic generate --source {dir}/dsl/follow/follow.logic --contract {dir}/dsl/follow/follow.contract --target "py {dir}/src/biome_mcp/decisions/follow_policy.py" --standalone
+
+# Data contracts generated as separate Python modules.
+GENERATE app-profile data --contract {dir}/dsl/models/app-profile.data-contract --target py --out {dir}/src/biome_mcp/models/generated/app_profile.py
+GENERATE command-metrics data --contract {dir}/dsl/models/command-metrics.data-contract --target py --out {dir}/src/biome_mcp/models/generated/command_metrics.py
+GENERATE command-result data --contract {dir}/dsl/models/command-result.data-contract --target py --out {dir}/src/biome_mcp/models/generated/command_result.py
+GENERATE connection-spec data --contract {dir}/dsl/models/connection-spec.data-contract --target py --out {dir}/src/biome_mcp/models/generated/connection_spec.py
+GENERATE follow-model data --contract {dir}/dsl/models/follow-policy.data-contract --target py --out {dir}/src/biome_mcp/models/generated/follow_policy.py
+GENERATE lock-metadata data --contract {dir}/dsl/models/lock-metadata.data-contract --target py --out {dir}/src/biome_mcp/models/generated/lock_metadata.py
+GENERATE param-spec data --contract {dir}/dsl/models/param-spec.data-contract --target py --out {dir}/src/biome_mcp/models/generated/param_spec.py
+GENERATE parsed-arg data --contract {dir}/dsl/models/parsed-arg.data-contract --target py --out {dir}/src/biome_mcp/models/generated/parsed_arg.py
+GENERATE port-entry data --contract {dir}/dsl/models/port-entry.data-contract --target py --out {dir}/src/biome_mcp/models/generated/port_entry.py
+GENERATE tool-info data --contract {dir}/dsl/models/tool-info.data-contract --target py --out {dir}/src/biome_mcp/models/generated/tool_info.py
+GENERATE module-surfaces script --exec python3 {dir}/dsl/generate_surfaces.py "{dir}/dsl/surfaces/*.module-surface"

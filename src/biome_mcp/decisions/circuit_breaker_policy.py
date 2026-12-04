@@ -1,4 +1,4 @@
-# Generated from circuit-breaker.logic
+# Generated from dsl/services/circuit-breaker.logic
 # source-sha256=d5c27dbc32e200c573996cfd3794bf637e1c743efc662beb145fbe7e5260c402
 # Edit the source, then run biome generate.
 

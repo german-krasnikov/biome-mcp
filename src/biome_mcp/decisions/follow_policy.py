@@ -1,4 +1,4 @@
-# Generated from follow.logic
+# Generated from dsl/follow/follow.logic
 # source-sha256=b17b0228a2ec20caf99a457869a8f72c6571aad895a162ccaabf486ed2ca3d95
 # Edit the source, then run biome generate.
 

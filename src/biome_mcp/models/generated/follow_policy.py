@@ -1,4 +1,4 @@
-# Generated from follow-policy.data-contract
+# Generated from dsl/models/follow-policy.data-contract
 # source-sha256=20d01742d85aadf88190c1dad99fdfa9e9e42e421043d3eeb5604326019e529d
 # Edit the source, then run biome generate.
 
