@@ -1,24 +1,18 @@
-"""Multi-mode MCP server runner."""
+"""Multi-mode FastMCP server runner."""
 
 from __future__ import annotations
 
 from typing import Any, Literal
 
-from mcp.server.mcpserver import MCPServer
+from fastmcp import FastMCP
 
 
 async def run_server(
-    mcp: MCPServer,
+    mcp: FastMCP,
     mode: Literal["stdio", "http", "sse"] = "stdio",
     **kwargs: Any,
 ) -> None:
-    """Run an MCPServer in the specified transport mode."""
-    if mode == "stdio":
-        await mcp.run_stdio_async()
-    elif mode == "http":
-        await mcp.run_streamable_http_async(**kwargs)
-    elif mode == "sse":
-        await mcp.run_sse_async(**kwargs)
-    else:
-        msg = f"unknown server mode: {mode}"
-        raise ValueError(msg)
+    """Run a FastMCP server with its transport options."""
+    if mode not in {"stdio", "http", "sse"}:
+        raise ValueError(f"unknown server mode: {mode}")
+    await mcp.run_async(transport=mode, **kwargs)

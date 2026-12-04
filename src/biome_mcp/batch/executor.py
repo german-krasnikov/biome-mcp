@@ -47,7 +47,7 @@ class BatchMetrics:  # dsl/models/batch-metrics.data-contract
 
     @property
     def round_trips_saved(self) -> int:
-        return max(0, self.total_steps - 1)
+        return max(0, self.ok_steps + self.failed_steps - 1)
 
 
 def resolve_ref(

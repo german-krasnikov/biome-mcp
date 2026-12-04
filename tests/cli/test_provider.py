@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
+from fastmcp.tools import ToolResult
+
 from biome_mcp.circuit_breaker import CircuitBreaker
 from biome_mcp.hooks import POST_HOOKS
 from biome_mcp.metrics import MetricsCollector
@@ -16,13 +18,12 @@ def make_fake_mcp(tool_result: str = "ok result") -> MagicMock:
     # No real annotations — use a plain object to avoid MagicMock truthy traps
     tool.annotations = None
 
-    content = MagicMock()
-    content.text = tool_result
+    tool.name = "test_tool"
 
     mcp = MagicMock()
-    mcp._tool_manager = MagicMock()
-    mcp._tool_manager._tools = {"test_tool": tool}
-    mcp.call_tool = AsyncMock(return_value=[content])
+    mcp.list_tools = AsyncMock(return_value=[tool])
+    mcp.get_tool = AsyncMock(return_value=tool)
+    mcp.call_tool = AsyncMock(return_value=ToolResult(content=tool_result))
     return mcp
 
 
@@ -119,3 +120,21 @@ def test_s35_metrics_timer_records() -> None:
     p.call_tool_sync("test_tool", {})
 
     assert "cli.test_tool" in collector._observations
+
+def test_native_fastmcp_cli_preserves_text_effect_and_call_errors():
+    from fastmcp import FastMCP
+    from mcp_types import ToolAnnotations
+
+    from biome_mcp.cli.provider import MCPToolProvider
+
+    server = FastMCP("readback")
+
+    @server.tool(annotations=ToolAnnotations(read_only_hint=True), output_schema=None)
+    def inspect_item(value: str) -> str:
+        return value
+
+    provider = MCPToolProvider(server)
+    assert provider.list_tools() == [provider.get_tool("inspect_item")]
+    assert provider.get_tool("inspect_item")["effect"] == "read"
+    assert provider.call_tool_sync("inspect_item", {"value": "ok"}).text == "ok"
+    assert provider.call_tool_sync("inspect_item", {}).error_code is not None

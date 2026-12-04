@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from typing import Any, Literal
 
-from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import CallToolResult, ImageContent, TextContent, ToolAnnotations
+from fastmcp.exceptions import ToolError
+from fastmcp.tools import Tool, ToolResult
+from mcp_types import TextContent, ToolAnnotations
 from pydantic import JsonValue
 
 from biome_mcp.mcp.cache import ETagStore
@@ -20,8 +22,8 @@ def json_line(value: Any) -> str:
     return json.dumps(value, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
-def _text(value: str) -> CallToolResult:
-    return CallToolResult(content=[TextContent(type="text", text=value)])
+def _text(value: str) -> ToolResult:
+    return ToolResult(content=value)
 
 
 def _cell(value: Any) -> str:
@@ -30,11 +32,42 @@ def _cell(value: Any) -> str:
     return json_line(value)
 
 
+_TREE_TOOLS = frozenset({"get_scene_tree", "get_world_tree"})
+_TEXT_BYTE_LIMIT = 16000
+
+
+def _tree_status(limits: dict, tool: str = "", child_arg: str = "") -> str:
+    reasons = ", ".join(limits["reasons"])
+    root_ids = limits["resume_roots"]
+    roots = ", ".join(json_line(root) for root in root_ids[:4])
+    if len(root_ids) > 4:
+        roots += " (more in JSON)"
+    root_id = json_line(limits["root_id"])
+    if limits.get("resume_roots_truncated"):
+        roots += " (partial list)"
+    options = f"root_id={root_id}, depth={limits['depth']}, max_nodes={limits['max_nodes']}"
+    next_read = ""
+    if "depth" in limits["reasons"]:
+        next_read += ". Increase depth to expand that branch"
+    if "max_nodes" in limits["reasons"] or limits.get("resume_roots_truncated"):
+        if tool == "get_world_tree":
+            next_read += ". Page siblings with children_only=true and a bounded max_nodes"
+        elif child_arg:
+            next_read += f". Page siblings with get_node_children({child_arg}=ID, page_size=50)"
+    status = (
+        f"… tree incomplete ({reasons}) for {options}. Continue with root_id={roots}{next_read}"
+    )
+    if len(status.encode()) > _TEXT_BYTE_LIMIT // 2:
+        return f"… tree incomplete ({reasons}). Request JSON for continuation IDs."
+    return status
+
+
 def compact_text(value: Any, limit: int) -> str:
     """Common row keys appear once. String leaves retain their line boundaries."""
     if isinstance(value, dict):
         if isinstance(value.get("text"), str) and value.get("format") in {"text", "summary"}:
-            return value["text"]
+            limits = value.get("tree_limits")
+            return f"{_tree_status(limits)}\n{value['text']}" if limits else value["text"]
         if len(value) == 1:
             inner = next(iter(value.values()))
             if isinstance(inner, (str, list)):
@@ -73,9 +106,9 @@ class AgentMCP(CompactMCP):
         self.compact = compact
         self.etags = ETagStore()
 
-    async def list_tools(self):
-        tools = await super().list_tools()
-        if self.compact:
+    async def list_tools(self, *, run_middleware: bool = True) -> Sequence[Tool]:
+        tools = await super().list_tools(run_middleware=run_middleware)
+        if self.compact and not run_middleware:
             return [tool for tool in tools if tool.name in AGENT_TOOLS]
         return tools
 
@@ -118,7 +151,7 @@ class AgentMCP(CompactMCP):
         limit: int = 50,
         etag: bool = False,
         if_none_match: str = "",
-    ) -> CallToolResult:
+    ) -> ToolResult:
         spec = self.catalog.get(tool)
         if not spec:
             raise ToolError(f"Unknown engine tool {tool}")
@@ -129,9 +162,15 @@ class AgentMCP(CompactMCP):
         if not 1 <= limit <= 1000:
             raise ToolError("limit must be 1..1000")
         arguments = dict(args)
-        if tool in {"get_scene_tree", "get_world_tree"} and output == "text" and not fields:
-            arguments.setdefault("format", "text")
-            arguments.setdefault("max_nodes", limit)
+        if tool in _TREE_TOOLS and output == "text":
+            if not fields:
+                arguments.setdefault("format", "text")
+                arguments.setdefault("max_nodes", limit)
+            if arguments.get("format") == "text" and "include_ids" in spec["args"]:
+                arguments.setdefault("include_ids", True)
+        child_list = tool == "get_node_children" and "cursor" in spec["args"]
+        if child_list and output == "text":
+            arguments.setdefault("page_size", min(limit, 200))
         if (
             tool == "execute_batch"
             and output == "text"
@@ -141,40 +180,82 @@ class AgentMCP(CompactMCP):
             for entry in arguments["commands"]:
                 if (
                     isinstance(entry, dict)
-                    and entry.get("cmd") in ("get_scene_tree", "get_world_tree")
+                    and entry.get("cmd") in _TREE_TOOLS
                     and isinstance(entry.get("args", {}), dict)
                 ):
                     entry = {
                         **entry,
-                        "args": {"format": "text", "max_nodes": limit, **entry.get("args", {})},
+                        "args": {
+                            "format": "text",
+                            "max_nodes": limit,
+                            "include_ids": True,
+                            **entry.get("args", {}),
+                        },
                     }
                 commands.append(entry)
             arguments["commands"] = commands
-        result = await super().call_tool(tool, arguments)
+        result = await self.call_tool(tool, arguments)
         if (
-            not isinstance(result, CallToolResult)
-            or result.is_error
-            or any(isinstance(i, ImageContent) for i in result.content)
+            result.is_error
+            or result.meta
+            or any(
+                not isinstance(item, TextContent) or item.annotations or item.meta
+                for item in result.content
+            )
         ):
             return result
         data = result.structured_content
         if data is None:
             return result
+        limits = (
+            data.get("tree_limits") if tool in _TREE_TOOLS and isinstance(data, dict) else None
+        )
+        paged_children = child_list or (
+            tool == "get_world_tree" and arguments.get("children_only")
+        )
+        cursor = data.get("next_cursor") if paged_children and isinstance(data, dict) else None
         if fields:
+            if not isinstance(data, dict):
+                raise ToolError("Field selection requires an object result")
             missing = set(fields) - data.keys()
             if missing:
                 raise ToolError(f"Unknown result fields: {', '.join(sorted(missing))}")
-            data = {field: data[field] for field in fields}
+            retained = list(fields)
+            if limits:
+                retained.extend(("truncated", "tree_limits"))
+            if cursor:
+                retained.extend(("truncated", "next_cursor"))
+            data = {field: data[field] for field in retained}
+        fingerprint_data = data
+        prefix = ""
+        if output == "text" and limits:
+            child_args = self.catalog.get("get_node_children", {}).get("args", {})
+            child_arg = (
+                "node_uuid"
+                if "node_uuid" in child_args
+                else "path"
+                if "path" in child_args
+                else ""
+            )
+            prefix = _tree_status(limits, tool, child_arg) + "\n"
+            data = {key: value for key, value in data.items() if key != "tree_limits"}
+        if output == "text" and cursor:
+            prefix = f"… more children. cursor={json_line(cursor)}\n"
+            data = {key: value for key, value in data.items() if key != "next_cursor"}
+        render_limit = limit
+        if child_list and output == "text":
+            child_rows = fingerprint_data.get("nodes", [])
+            render_limit = max(limit, len(child_rows))
+        elif tool in _TREE_TOOLS and isinstance(data.get("objects"), list):
+            render_limit = max(limit, len(data["objects"]))
         if output == "json":
             rendered = json_line(data)
         elif fields and len(fields) > 1:
             rendered = "\n".join(
-                f"{key}: {compact_text(item, limit)}" for key, item in data.items()
+                f"{key}: {compact_text(item, render_limit)}" for key, item in data.items()
             )
         else:
-            rendered = compact_text(data, limit)
-        if output == "text" and len(rendered) > 16000:
-            rendered = rendered[:16000] + "\n… output clipped; narrow fields or request json"
+            rendered = compact_text(data, render_limit)
         if etag or if_none_match:
             defaults = {
                 key: arg["default"] for key, arg in spec["args"].items() if "default" in arg
@@ -185,7 +266,12 @@ class AgentMCP(CompactMCP):
                 ensure_ascii=False,
                 separators=(",", ":"),
             )
-            digest = self.etags.compute(tool, key, rendered)
+            fingerprint = (
+                json_line(fingerprint_data)
+                if tool in _TREE_TOOLS or paged_children
+                else prefix + rendered
+            )
+            digest = self.etags.compute(tool, key, fingerprint)
             if if_none_match == digest:
                 return _text(
                     json_line({"not_modified": True, "etag": digest})
@@ -194,8 +280,21 @@ class AgentMCP(CompactMCP):
                 )
             if output == "json":
                 return _text(json_line({"etag": digest, "result": data}))
-            rendered = f"etag={digest}\n" + rendered
-        return _text(rendered)
+            prefix = f"etag={digest}\n" + prefix
+        if output == "text" and len(prefix.encode()) + len(rendered.encode()) > _TEXT_BYTE_LIMIT:
+            if child_list and arguments.get("page_size") == -1:
+                prefix += "… output clipped. Request JSON or restart with a positive page_size.\n"
+            elif paged_children:
+                prefix += "… output clipped. Repeat with output=json before continuing.\n"
+            elif tool in _TREE_TOOLS:
+                prefix += "… output clipped. Repeat with output=json and explicit tree bounds.\n"
+            else:
+                prefix += "… output clipped. Narrow fields or request JSON.\n"
+            byte_budget = _TEXT_BYTE_LIMIT - len(prefix.encode())
+            rendered = rendered.encode()[:byte_budget].decode("utf-8", errors="ignore")
+            if tool in _TREE_TOOLS or paged_children:
+                rendered = rendered.rpartition("\n")[0]
+        return _text(prefix + rendered)
 
     def register_agent_tools(self) -> None:
         if not self.compact:
@@ -203,19 +302,19 @@ class AgentMCP(CompactMCP):
         read = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
         edit = ToolAnnotations(readOnlyHint=False, destructiveHint=True)
 
-        @self.tool(annotations=read)
+        @self.tool(annotations=read, output_schema=None)
         def discover_tools(
             query: str = "", category: str = "", offset: int = 0, limit: int = 20
-        ) -> CallToolResult:
+        ) -> ToolResult:
             """Search engine tools by words or category. Rows give name, effect and category."""
             return _text(self.discover(query, category, offset, limit))
 
-        @self.tool(annotations=read)
-        def tool_help(tool: str) -> CallToolResult:
+        @self.tool(annotations=read, output_schema=None)
+        def tool_help(tool: str) -> ToolResult:
             """Show a single engine tool's typed parameters, defaults and effect."""
             return _text(self.help_text(tool))
 
-        @self.tool(annotations=read)
+        @self.tool(annotations=read, output_schema=None)
         async def read_game_tool(
             tool: str,
             args: dict[str, JsonValue] | None = None,
@@ -224,11 +323,8 @@ class AgentMCP(CompactMCP):
             limit: int = 50,
             etag: bool = False,
             if_none_match: str = "",
-        ) -> CallToolResult:
-            (
-                "Read live game state. Trees default to compact text. "
-                "Optional fields select result keys."
-            )
+        ) -> ToolResult:
+            """Read live game state with optional result field selection and compact trees."""
             return await self.invoke(
                 tool,
                 args or {},
@@ -240,12 +336,12 @@ class AgentMCP(CompactMCP):
                 if_none_match=if_none_match,
             )
 
-        @self.tool(annotations=edit)
+        @self.tool(annotations=edit, output_schema=None)
         async def edit_game_tool(
             tool: str,
             args: dict[str, JsonValue] | None = None,
             output: Output = "text",
             limit: int = 50,
-        ) -> CallToolResult:
+        ) -> ToolResult:
             """Run a modifying tool once. Use execute_batch for supported transactional edits."""
             return await self.invoke(tool, args or {}, write=True, output=output, limit=limit)

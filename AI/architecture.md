@@ -59,14 +59,16 @@ src/biome_mcp/
 │   ├── parser.py            # Parse TOOL blocks from .biome source
 │   ├── codegen.py           # Generate descriptors, schema init, help, client stubs
 │   └── lock.py              # Content-lock SHA256 verification
-├── mcp/                     # MCP SDK integration (only subpackage importing mcp)
+├── mcp/                     # FastMCP server integration
 │   ├── __init__.py          # Context, ToolError re-exports
-│   ├── compose.py           # CompactMCP, descriptor_to_annotations, ETag short-circuit
+│   ├── compose.py           # CompactMCP, descriptor_to_annotations, conditional text results
 │   ├── catalog.py           # generate_catalog() + generate_system_prompt() — compact catalog for LLM system prompt
-│   ├── cache.py             # CacheHint, ETagStore for result caching
-│   ├── skills.py            # MCP Prompts + Resources (batch_guide, namespace_guide, catalog)
-│   ├── task_bridge.py       # BatchProgressReporter → TaskStatusNotification
-│   └── server.py            # Multi-mode runner (stdio/http/sse)
+│   ├── agent_surface.py     # Four-tool discovery and typed engine dispatch
+│   ├── metrics.py           # FastMCP middleware for client-visible tool calls and listings
+│   ├── cache.py             # Application ETags and legacy CacheHint shape
+│   ├── skills.py            # Native skill provider, prompt and resource views
+│   ├── task_bridge.py       # Inline progress in the active FastMCP request
+│   └── server.py            # FastMCP runner (stdio/http/sse)
 ├── transport/
 │   ├── base.py              # Transport interface (connect, send, close)
 │   ├── tcp.py               # TCP framing + heartbeat (from Unity)
@@ -201,7 +203,7 @@ use_info target=$info.name count=$info.id on_error=skip
 Features:
 - `StepContext` captures each step's `result.data`, resolves refs before dispatch
 - `on_error=skip|retry` per-step reserved arg — skip failed steps or retry once
-- `ProgressCallback` protocol — adapters report progress (e.g. TaskStatusNotification)
+- `ProgressCallback` protocol — adapters report progress (FastMCP request progress)
 - `BatchMetrics` — tracks ok/failed/skipped/retried steps + `round_trips_saved`
 
 ### Client Stubs (Code Mode support)
@@ -265,23 +267,72 @@ Architect проектирует каждый Stage отдельно. План �
 - [ ] CommandResult used consistently (no raw dicts/tuples)
 - [ ] Plain text default for all renderers
 
-## MCP Roadmap Alignment (SDK 1.30.0, spec 2027-03-30)
+## MCP roadmap и FastMCP • 4 декабря 2026
 
-| Roadmap Priority | Status in biome-mcp | Details |
-|-----------------|---------------------|---------|
-| P1: Tasks & Events | PARTIAL | ProgressCallback in BatchExecutor; full lifecycle deferred (SDK lacks server dispatch) |
-| P2: Transport & Caching | DONE | CacheHint TypedDict; multi-mode server runner (stdio/http/sse); ETagStore short-circuit |
-| P3: Auth & Identity | SKIP (P13) | No consumer; DPoP/agent identity are adapter concerns |
-| P4: ToolAnnotations | DONE | descriptor_to_annotations() bridges CommandEffect → MCP hints |
-| P4: Discovery | PARTIAL | `generate_system_prompt()` injects compact catalog + batch DSL into prompt; no `biome_catalog` meta-tool registered |
-| P4: structured_output | DONE | No longer hardcoded False; opt-in per tool |
-| P5: SDK DX | N/A | Extension contract is SDK-level concern |
-| Server-initiated events | MISSING | Noted for future; SDK lacks server dispatch |
-| Capability scoping | DONE | ScopeGuard via RequiresGuard + descriptor.requires |
+В `5d6eea5` появились prompts и ресурс каталога, в `33620b0` — компактная подсказка и валидация аргументов. Обзор `5077461` предшествует `d6c8112`, который добавил четырёхинструментный профиль `AgentMCP` и аудит по stdio. Именно этот профиль используют Cocos и libGDX.
 
-**Boundary rule (P25):** MCP protocol types stay in `mcp/` subpackage.
-Core models (`CommandResult`, `CommandDescriptor`) never import `mcp`.
-Bridge functions convert at the boundary.
+Выпущенная ревизия протокола — **2026-07-28**. Августовский обзор подводит итоги этой ревизии, включая `server/discover` и перенос Tasks в расширение. Официальная карта от 16 ноября указывает **30 марта 2027** как плановую дату следующего релиза. [Обзор изменений](https://blog.modelcontextprotocol.io/posts/mcp-roadmap/) · [Текущая дорожная карта](https://modelcontextprotocol.io/development/roadmap)
+
+С версии **biome-mcp 0.2.0** обычная установка закрепляет `fastmcp==4.2.6`. `CompactMCP` наследует `fastmcp.FastMCP`, а `AgentMCP` добавляет компактную выдачу. Профиль выбирается в момент запуска. Прямые вызовы, сериализация, расширения и транспорты обслуживаются одним сервером. Для встроенных типов протокола используется пакет MCP, который устанавливает FastMCP. [FastMCP 4.2.6](https://github.com/PrefectHQ/fastmcp/releases/tag/v4.2.6)
+
+| Направление MCP | Что предоставляет FastMCP | Что использует Biome и что ещё предстоит |
+|---|---|---|
+| Агентные сообщения | Прогресс запроса, фоновые Tasks с `fastmcp[tasks]` и `TasksExtension`. Экспериментальный пакет Events поддерживает опрос и поток событий. [Tasks](https://gofastmcp.com/docs/servers/tasks) · [Events](https://gofastmcp.com/docs/servers/events) | Для обычного batch адаптер передаёт `RequestProgressReporter(ctx.report_progress)` в `BatchExecutor(on_progress=...)`. Хранилище фоновых заданий, отмена и возобновление после рестарта остаются задачей конкретного адаптера. Доставка webhook пока отсутствует и в FastMCP. |
+| HTTP и кэширование | Согласование версии, транспорт без сессии и клиентское кэширование по TTL. [FastMCP 4](https://gofastmcp.com/docs/getting-started/whats-new) | FastMCP обслуживает stdio и Streamable HTTP. Проверены современный и handshake-клиент, а также `ttlMs/cacheScope` в современном листинге. HTTP поверх stdio и стандартный валидатор для `tools/call` остаются в roadmap. |
+| Identity и делегирование | OAuth-провайдеры и обмен подписанного утверждения IdP на токен с ограниченными правами. [Enterprise identity](https://gofastmcp.com/docs/getting-started/whats-new#enterprise-identity) | Для локальных движков действуют проверки эффекта и guard-политики. Для общего HTTP-сервера адаптеру нужны IdP, привязка движка к пользователю и тесты изоляции. |
+| Примитивы и discovery | Поисковые трансформации дают поиск по каталогу и вызов по имени. [Tool Search](https://gofastmcp.com/docs/servers/transforms/tool-search) | В профиле Biome четыре инструмента сохраняют раздельный вызов чтения и записи. Типизированный результат доступен при прямом вызове. Ресурсные ссылки, медиа и аннотации сохраняются при компактном вызове. Формат будущего стандарта progressive discovery ещё обсуждается. |
+| SDK и расширения | Провайдер навыков публикует манифест и обычные ресурсы. [Skills](https://gofastmcp.com/docs/servers/skills) | `register_skills` публикует исполняемую инструкцию адаптера через `SkillCatalogProvider`. Эти же инструкции доступны через CLI `skills`, prompt и отдельный Markdown-ресурс. Тесты проверяют согласование расширения, получение навыка, каталога и подсказки через клиент. |
+
+### KPI, измерения и критерии приёмки
+
+Приёмка от 4 декабря измеряет целые JSON-RPC ответы на `tools/list` по stdio с токенизатором `o200k_base`. Допуск — **не более 5% токенов полного каталога** и четыре инструмента в компактном профиле. Деревья взяты из работающих Cocos Creator 3.8.8 и libGDX 1.14.2. Компактные текстовые строки включают стабильные ID.
+
+| Адаптер | Полный → компактный каталог, токены | Экономия каталога | Полное JSON-дерево → компактное дерево, токены |
+|---|---:|---:|---:|
+| Cocos | 15 136 → 555 | 96,3% | 760 → 300 |
+| libGDX | 17 465 → 556 | 96,8% | 434 → 121 |
+
+В компактном профиле и CLI обычный обзор ограничен 50 узлами. Для выбранной ветки доступны глубина и страницы прямых детей. В CLI это `tree --children --root ID --limit N --json`, затем тот же запрос с `--cursor`. В libGDX параметр `--world` выбирает 3D-мир. Текст сообщает причину неполноты, JSON сохраняет поля продолжения даже при выборе отдельных полей. Результат с `stale_cursor` требует начать ветку заново. Полный профиль сохраняет типизированный API движка. [Команды для повторения](../tests/README.live-engine-efficiency.md) · [Протокол приёмки](../Plans/MCPImprove/acceptance-4.2.6.md)
+
+Для процессных метрик адаптер FastMCP подключает middleware при создании сервера.
+
+```python
+from biome_mcp.mcp.compose import CompactMCP
+from biome_mcp.mcp.metrics import ToolMetrics
+from biome_mcp.metrics import MetricsCollector
+
+metrics = MetricsCollector()
+server = CompactMCP(
+    "engine",
+    middleware=[ToolMetrics(metrics)],
+    cache_ttl=1,
+    cache_scope="private",
+)
+```
+
+- `metrics.snapshot()` содержит число входящих `tools/call` и `tools/list`, ошибок и отмен по методу. Для доли ошибок разделите `.errors` на `.requests` за один интервал. Отмена учитывается отдельно. При отсутствии запросов доля не определена.
+- `.duration_ms` даёт p50 и p95 времени обработки по последним 256 запросам метода. `mcp.tools/list.count` показывает число инструментов в ответе. Аргументы и имена инструментов в метки не попадают. Внутренний вызов движка из `read_game_tool` не удваивает счётчик.
+- Для статического каталога на примере задана секунда свежести. Адаптер выбирает TTL по частоте смены доступных инструментов. FastMCP принимает `cache_ttl` в секундах и публикует его в миллисекундах. Прежний словарь `biome_mcp.mcp.cache.CacheHint` относится к данным приложения.
+- `BatchMetrics.round_trips_saved` оценивает сэкономленные клиентские вызовы по числу реально выполненных шагов. Тест с ранней остановкой требует нулевую экономию, если выполнен один шаг.
+
+Из корня репозитория запустите модульные и клиентские тесты. Тесты клиента проверяют согласование версий, progress, ошибки, метаданные и ресурсные ссылки.
+
+```sh
+uv run --extra dev pytest -q
+```
+
+Установленные адаптеры Cocos и libGDX проверяются через stdio. Для сравнения стоимости всей задачи `model_task_efficiency.py` запускает один хост и модель в обоих профилях. Каждая попытка получает отдельную копию мира. Чтение сверяется с прямым запросом к мосту, запись — с состоянием мира после выполнения. В отчёт идут все входные и выходные токены хоста, включая попытки с ошибкой. При неполном usage или нуле успехов показатель на успех не определён. [Плейтесты](../tests/README.live-engine-efficiency.md)
+
+В полностью измеренном парном плейтесте Codex CLI 0.173.0 arm64 и `gpt-6.2-sol` обе задачи — найти детей узла и проверить переименование — завершились в обоих профилях. Средний расход составил **130 278,5 токена на успех в полном и 96 964 в компактном**. В каждой из двух предшествующих серий одна попытка завершилась до получения usage. Общая стоимость по всем трём сериям неизвестна. [Показатели каждой попытки](../Plans/MCPImprove/acceptance-4.2.6.md)
+
+### План следующих интеграций
+
+| Когда и где | Работа | Как принять |
+|---|---|---|
+| Ближайший релиз адаптеров Cocos и libGDX | Запускать `--catalog-only` при изменении каталога. Собрать p50/p95 и долю ошибок по одинаковым операциям и нагрузке. | Оба каталога проходят порог 95%. Сравнение задержек указывает адаптер, транспорт, число запросов и размер сцены. SLO задержки установить после базового замера. |
+| Первый адаптер с длительной отменяемой операцией | Подключить штатный TasksExtension и хранилище заданий. Для событий выбрать поддерживаемый режим доставки по возможностям клиента. | Клиент получает результат, может отменить задание и после переподключения прочитать его конечное состояние. Повторный запрос результата выполняет ноль дополнительных записей в движок. |
+| Первый многопользовательский HTTP-адаптер | Настроить проверку аудитории и области действия токена, ограничить discovery и прямой вызов одной политикой. | Два пользователя с разными правами видят только разрешённые объекты. Чужой результат и запрещённая прямая запись недоступны. |
+| Следующий релиз спецификации и SDK | Сверить принятые SEP по HTTP/stdio, ETag, выдаче результатов и discovery. Для реализованных возможностей запустить официальные сценарии conformance и клиентские тесты Biome. | Публиковать поддержку по прошедшим сценариям и согласованной версии протокола. |
 
 ## Token Efficiency
 
@@ -298,11 +349,13 @@ Variable refs (`$step_id.field`) chain results without LLM round-trips.
 
 ### Compact catalog in system prompt (progressive discovery)
 
-`generate_system_prompt(mcp)` (`mcp/catalog.py`) returns `# Tools` (grouped catalog
-`ns: tool(p1,p2) | ...`, capped at `max_catalog_chars=800`), `# Batch DSL` and optional
+`await generate_system_prompt(mcp)` (`mcp/catalog.py`) returns `# Tools` (grouped catalog
+`ns: tool(p1,p2) | ...`, capped at `max_catalog_chars=800`) with optional batch and
 `# Namespaces` hints. Tool schemas stay on the server side.
-Planned: a `biome_catalog` meta-tool for on-demand schemas (not implemented).
-Target: 95% catalog size reduction for initial handshake (not measured).
+In the compact engine profile, `discover_tools` searches names, categories and summaries,
+`tool_help` describes one signature, and `read_game_tool` / `edit_game_tool` dispatch
+to the typed handler. Full-profile clients can still call the original tools directly.
+The stdio measurements above cover this four-tool profile.
 
 ### Cursor pagination (PageSpec / PageResult)
 
@@ -324,44 +377,36 @@ Saves a failed round-trip. Not yet added to the default guard chain.
 - `inject_descriptions` / `inject_extras` — adds only needed metadata
 Adapters can stack a `truncate_descriptions` hook to cap description length.
 
-### ETag short-circuit
+### Conditional tool reads
 
-`ETagStore` (`mcp/cache.py`) hashes `name + args + text` into a 16-char SHA-1 ETag.
-`CompactMCP(etag_cache=True)` checks the store before the tool runs. The store is keyed on
-`name + args` only. On any repeat call with identical args it returns a text result
-`not_modified etag=<hex>` and skips the handler. The first call runs the tool and stores the ETag.
-This is an MCP tool result, not HTTP 304 / `If-None-Match`.
-Known limit: the check does not compare current data, so a changed result still returns `not_modified`
-until the store entry is evicted (maxsize 256, FIFO). Use only for idempotent reads where that is acceptable.
+`read_game_tool(etag=True)` returns a validator for the selected representation.
+Send it back as `if_none_match`. The server reads current engine state before comparing.
+An ordinary read returns the full representation even after another client reads the same data.
+
+For direct `CompactMCP(etag_cache=True)` calls, the project-specific `_meta["dev.biome/etag"]`
+identifies a successful single-text result of an explicitly read-only tool without an output
+schema. Clients can echo the value in request `_meta["dev.biome/ifNoneMatch"]`.
+A match returns `not_modified etag=<tag>`. Writes always execute, and errors, media and
+structured results retain their original contract. This changes the earlier opt-in behavior,
+which suppressed repeated calls across clients before the handler ran.
 
 ### gen_batch_examples() for LLM context injection
 
 `dsl/codegen.py`: `gen_batch_examples(tools)` generates compact batch DSL examples
-grouped by namespace with `$step_id.field` variable binding. Injected into system
-prompt via `generate_system_prompt()` so LLMs learn the DSL syntax with minimal tokens.
+grouped by namespace with `$step_id.field` variable binding. A host can include examples when it explicitly selects the DSL guide.
 
 ### BatchMetrics for KPI tracking
 
 `batch/executor.py`: `BatchMetrics` dataclass tracks per-batch execution KPIs:
 `total_steps`, `ok_steps`, `failed_steps`, `skipped_steps`, `retried_steps`.
-`round_trips_saved` property returns `max(0, total_steps - 1)`.
+`round_trips_saved` property returns `max(0, ok_steps + failed_steps - 1)`.
 Access via `executor.last_metrics` after `run()`.
 
-### MCP Skills layer (Prompts + Resources)
+### Skills and progress
 
-`mcp/skills.py`: `register_skills(server, catalog_text, namespace_help)` registers:
-- **Prompt `batch_guide`** — Batch DSL syntax + variable binding examples (on demand)
-- **Prompt `namespace_guide(namespace=...)`** — per-namespace tool help
-- **Resource `biome://catalog`** — compact tool catalog as application context
+Cocos and libGDX package their own batch instructions with their Python wheel. The default CLI invocation starts the compact server; `serve --profile full` exposes the typed catalog. `skills` lists installed guides offline and `skills NAME` prints one. Clients with the Skills extension can discover and read the guide through FastMCP. Other clients can read `biome://skills/NAME` or request the `batch_guide` prompt. All three entry points use the same adapter instructions. `generate_system_prompt` includes a guide only when the caller passes `batch=`.
 
-Skills Over MCP pattern: Prompts are user-controlled (slash-commands), Resources
-are application-controlled (auto-injected context).
-
-### MCP Task bridge
-
-`mcp/task_bridge.py`: `BatchProgressReporter(send_notification, task_id)` implements
-`ProgressCallback` — sends `TaskStatusNotification` after each batch step.
-State transitions: running → completed | failed.
+`RequestProgressReporter(ctx.report_progress)` forwards inline batch step counts and status to the active FastMCP request. Durable jobs have a separate lifecycle in FastMCP's optional Tasks extension.
 
 ### CommandResult.hint for error recovery
 
@@ -372,7 +417,7 @@ for the LLM. `SchemaGuard` fills `hint` with the corrected call template on arg 
 ### ResourceRef for engine-agnostic resource links
 
 `models/resource_ref.py`: `ResourceRef(uri, name, mime_type)` — engine-agnostic.
-Converted to `mcp.types.ResourceLink` at the MCP boundary in adapters.
+Converted to `mcp_types.ResourceLink` at the MCP boundary in adapters.
 `CommandResult.resource_links` carries zero or more refs per result.
 
 ## Best Practices for Consumers
@@ -381,15 +426,15 @@ Converted to `mcp.types.ResourceLink` at the MCP boundary in adapters.
 
 - **Naming:** `namespace.verb_noun`, ≤20 chars. Noun-first groups in listings.
 - **Params:** ≤4 per tool. Mark only truly required as `required=True`. Use enums in description.
-- **Results:** Plain text by default (2-3x smaller than JSON). Actionable error messages.
+- **Results:** Plain text by default. Measure savings on the adapter fixture. Actionable error messages.
 - **Split read/write:** Separate tools compose in batch via `$ref`. Combined tools don't.
 - **blast_radius:** 0=single-object, 1=scope, 2+=project. Maps to ToolAnnotations.
 
 ### Token Efficiency (for LLM agents)
 
 1. **Use batch DSL** for >1 related command — saves N-1 round-trips
-2. **Enable `etag_cache=True`** on CompactMCP for READ-heavy tools
-3. **Inject `generate_system_prompt()`** instead of raw JSON schema dump
+2. **Use conditional reads** when the caller already holds a previous representation
+3. **Load the installed skill on demand** for adapter-specific examples
 4. **Stack schema hooks:** `strip_titles` + `forbid_extra_properties` + `truncate_descriptions(80)`
 5. **Use `on_error=skip`** in batch for optional steps — avoids LLM retry loops
 6. **Use `PageSpec`** for large results — `limit=50` by default
@@ -412,4 +457,4 @@ result = await run_guards(guards, descriptor, args)
 LLM calls tool → SchemaGuard DENY with hint → LLM reads hint → corrected call
 ```
 `hint` contains the corrected call template: `"scene.create name=<str> parent=<str>"`.
-Saves 1 wasted round-trip + 1 error-interpretation round-trip = ~500 tokens.
+Measure recovery with invalid-call rate and requests needed to complete the operation.

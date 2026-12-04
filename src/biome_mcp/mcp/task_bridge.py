@@ -1,45 +1,19 @@
-"""MCP task bridge: reports batch progress as TaskStatusNotification."""
-# dsl/models/task-state.data-contract
+"""Report inline batch steps through the active FastMCP request."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-from typing import Any
+from collections.abc import Awaitable, Callable
 
-from mcp.types import TaskStatusNotification, TaskStatusNotificationParams
-
-from biome_mcp.models.result import CommandResult, CommandStatus
+from biome_mcp.models.result import CommandResult
 
 
-class BatchProgressReporter:
-    """Implements ProgressCallback protocol; sends MCP TaskStatusNotification per step."""
+class RequestProgressReporter:
+    """Forward inline batch progress through the active FastMCP Context."""
 
-    def __init__(self, send_notification: Any, task_id: str) -> None:
-        self._send = send_notification
-        self._task_id = task_id
-        self._created_at = datetime.now(UTC).isoformat()
+    def __init__(self, report_progress: Callable[[float, float, str], Awaitable[None]]) -> None:
+        self._report = report_progress
 
     async def on_step(
         self, step: int, total: int, step_id: str, result: CommandResult,
     ) -> None:
-        is_final = step == total
-        if result.status != CommandStatus.OK:
-            state = "failed"
-        elif is_final:
-            state = "completed"
-        else:
-            state = "working"
-
-        message = f"[{step}/{total}] {step_id}: {result.text[:80]}"
-        now = datetime.now(UTC).isoformat()
-
-        await self._send(TaskStatusNotification(
-            params=TaskStatusNotificationParams(
-                task_id=self._task_id,
-                status=state,
-                status_message=message,
-                created_at=self._created_at,
-                last_updated_at=now,
-                ttl=None,
-            ),
-        ))
+        await self._report(step, total, f"{step_id}: {result.status.value}")

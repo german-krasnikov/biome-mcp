@@ -1,5 +1,6 @@
-# Plans (session-specific, not tracked)
-Plans/
+# Keep working plans local except the requested MCP research and acceptance records.
+/Plans/*
+!/Plans/MCPImprove/
 
 # Python
 __pycache__/

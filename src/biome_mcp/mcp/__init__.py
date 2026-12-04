@@ -1,6 +1,6 @@
-"""MCP SDK integration layer — the only subpackage that may import `mcp`."""
+"""FastMCP server integration."""
 
-from mcp.server.mcpserver import Context
-from mcp.server.mcpserver.exceptions import ToolError
+from fastmcp import Context
+from fastmcp.exceptions import ToolError
 
 __all__ = ["Context", "ToolError"]

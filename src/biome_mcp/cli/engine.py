@@ -9,15 +9,22 @@ import json
 import sys
 from pathlib import Path
 
-from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ImageContent, TextContent
+from fastmcp.exceptions import ToolError, ValidationError
+from mcp_types import ImageContent, TextContent
+
+from biome_mcp.mcp.skills import BatchSkill
 
 
-def engine_cli(create_server, bridge_type, catalog) -> int:
+def engine_cli(
+    create_server, bridge_type, catalog, *, batch_skill: BatchSkill | None = None
+) -> int:
     parser = argparse.ArgumentParser(description="Inspect or control the selected engine project")
     sub = parser.add_subparsers(dest="command")
     serve = sub.add_parser("serve", help="Run the MCP stdio server")
     serve.add_argument("--profile", choices=("compact", "full"), default="compact")
+    if batch_skill:
+        skills = sub.add_parser("skills", help="Read installed adapter skills offline")
+        skills.add_argument("name", nargs="?", choices=[batch_skill.name])
     sub.add_parser("doctor", help="Report connection and project identity")
     listing = sub.add_parser("list", help="List tool names or filter the local catalog")
     listing.add_argument("query", nargs="?", default="")
@@ -32,17 +39,25 @@ def engine_cli(create_server, bridge_type, catalog) -> int:
         tree.add_argument(
             "--world", action="store_true", help="Read the 3D world instead of Scene2D"
         )
+    if "cursor" in catalog.get("get_node_children", {}).get("args", {}) or (
+        "children_only" in catalog.get("get_world_tree", {}).get("args", {})
+    ):
+        tree.add_argument("--children", action="store_true", help="Page direct children")
+        tree.add_argument("--cursor", default="", help="Continue a --children page")
     tree.add_argument("--depth", type=int)
     tree.add_argument("--root", default="")
-    tree.add_argument("--ids", action="store_true")
+    tree.add_argument(
+        "--ids",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Include stable IDs in text trees (enabled by default)",
+    )
     tree.add_argument("--summary", action="store_true")
     for command in (tree, call):
         command.add_argument(
             "--json", action="store_true", help="Return a single machine-readable result"
         )
-        command.add_argument(
-            "--limit", type=int, default=50, help="Maximum text rows or tree nodes"
-        )
+        command.add_argument("--limit", type=int, help="Maximum text rows or tree nodes")
         command.add_argument("--fields", help="Keep only these comma-separated result keys")
         command.add_argument(
             "--etag", action="store_true", help="Include a read-result fingerprint"
@@ -54,8 +69,14 @@ def engine_cli(create_server, bridge_type, catalog) -> int:
     options = parser.parse_args()
     if options.command in (None, "serve"):
         create_server(compact=getattr(options, "profile", "compact") == "compact").run(
-            transport="stdio"
+            transport="stdio", show_banner=False
         )
+        return 0
+    if options.command == "skills" and batch_skill:
+        if options.name:
+            sys.stdout.write(batch_skill.instructions)
+        else:
+            print(f"{batch_skill.name}\t{batch_skill.description}")
         return 0
     if options.command == "list":
         words = options.query.casefold().split()
@@ -78,16 +99,50 @@ def engine_cli(create_server, bridge_type, catalog) -> int:
                 print(server.help_text(options.tool))
                 return 0
             if options.command == "tree":
-                tool = "get_world_tree" if getattr(options, "world", False) else "get_scene_tree"
-                args = {
-                    "root_id": options.root,
-                    "max_nodes": options.limit,
-                    "format": "summary" if options.summary else "json" if options.json else "text",
-                }
-                if options.ids:
-                    args["include_ids"] = True
-                if options.depth is not None:
-                    args["depth"] = options.depth
+                world = getattr(options, "world", False)
+                children = getattr(options, "children", False)
+                cursor = getattr(options, "cursor", "")
+                if cursor and not children:
+                    raise ValueError("--cursor requires --children")
+                if children and options.summary:
+                    raise ValueError("--summary is unavailable for child pages")
+                if children and options.depth is not None:
+                    raise ValueError(
+                        "--children reads only direct children and cannot use --depth"
+                    )
+                read_limit = options.limit if options.limit is not None else 50
+                if children and not world:
+                    tool = "get_node_children"
+                    child_args = catalog.get(tool, {}).get("args", {})
+                    if "cursor" not in child_args:
+                        raise ValueError("This adapter does not support scene child pages")
+                    child_arg = "node_uuid" if "node_uuid" in child_args else "path"
+                    if child_arg == "node_uuid" and not options.root:
+                        raise ValueError("Use --root with a node UUID to page its children")
+                    args = {
+                        child_arg: options.root or "/",
+                        "page_size": read_limit,
+                        "cursor": cursor,
+                    }
+                else:
+                    tool = "get_world_tree" if world else "get_scene_tree"
+                    args = {
+                        "root_id": options.root,
+                        "format": "summary"
+                        if options.summary
+                        else "json"
+                        if options.json
+                        else "text",
+                    }
+                    if options.limit is not None or not options.json or children:
+                        args["max_nodes"] = read_limit
+                    if children:
+                        args["children_only"] = True
+                        args["cursor"] = cursor
+                    if options.ids is not None:
+                        args["include_ids"] = options.ids
+                    if options.depth is not None:
+                        args["depth"] = options.depth
             else:
                 tool = options.tool
                 args = json.loads(sys.stdin.read() if options.args == "-" else options.args)
@@ -107,7 +162,13 @@ def engine_cli(create_server, bridge_type, catalog) -> int:
                 write=write,
                 output="json" if options.json else "text",
                 fields=options.fields.split(",") if options.fields else None,
-                limit=options.limit,
+                limit=(
+                    min(options.limit, 1000)
+                    if options.command == "tree" and options.limit is not None
+                    else options.limit
+                    if options.limit is not None
+                    else 50
+                ),
                 etag=options.etag,
                 if_none_match=options.if_none_match,
             )
@@ -128,6 +189,6 @@ def engine_cli(create_server, bridge_type, catalog) -> int:
 
     try:
         return asyncio.run(execute())
-    except (ValueError, OSError, ToolError) as error:
+    except (ValueError, OSError, ToolError, ValidationError) as error:
         print(str(error), file=sys.stderr)
         return 1

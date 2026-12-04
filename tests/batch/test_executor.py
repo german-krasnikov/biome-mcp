@@ -258,7 +258,7 @@ async def test_batch_metrics_counts():
 
 @pytest.mark.asyncio
 async def test_batch_metrics_round_trips_saved():
-    """round_trips_saved = max(0, total_steps - 1)."""
+    """Each executed step after the first saves a client call."""
     handler = await _make_handler({
         "a": CommandResult.ok("ok"),
         "b": CommandResult.ok("ok"),
@@ -291,3 +291,11 @@ async def test_on_error_arg_not_passed_to_handler():
     await BatchExecutor(handler).run(doc)
     assert "on_error" not in received_args
     assert received_args["foo"] == "bar"
+
+
+async def test_aborted_batch_only_counts_executed_steps_as_saved_calls():
+    handler = await _make_handler({"fail": CommandResult.error("E", "failed")})
+    executor = BatchExecutor(handler)
+    await executor.run(parse_batch("fail\na\nb"))
+    assert executor.last_metrics.total_steps == 3
+    assert executor.last_metrics.round_trips_saved == 0

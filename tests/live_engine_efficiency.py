@@ -13,8 +13,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import tiktoken
-from mcp.types import (
+from mcp_types import (
+    CLIENT_CAPABILITIES_META_KEY,
+    CLIENT_INFO_META_KEY,
     LATEST_PROTOCOL_VERSION,
+    PROTOCOL_VERSION_META_KEY,
     CallToolResult,
     ImageContent,
     ListToolsResult,
@@ -37,7 +40,14 @@ class Stdio:
 
     async def request(self, method, params=None):
         self.next_id += 1
-        await self.send({"id": self.next_id, "method": method, "params": params or {}})
+        meta = {
+            PROTOCOL_VERSION_META_KEY: LATEST_PROTOCOL_VERSION,
+            CLIENT_INFO_META_KEY: {"name": "live-engine-efficiency", "version": "1"},
+            CLIENT_CAPABILITIES_META_KEY: {},
+        }
+        await self.send(
+            {"id": self.next_id, "method": method, "params": {**(params or {}), "_meta": meta}}
+        )
         async with asyncio.timeout(30):
             while line := await self.process.stdout.readline():
                 message = json.loads(line)
@@ -68,15 +78,8 @@ async def session(executable, env, *args):
     )
     client = Stdio(process)
     try:
-        await client.request(
-            "initialize",
-            {
-                "protocolVersion": LATEST_PROTOCOL_VERSION,
-                "capabilities": {},
-                "clientInfo": {"name": "live-engine-efficiency", "version": "1"},
-            },
-        )
-        await client.send({"method": "notifications/initialized"})
+        discovery = await client.request("server/discover")
+        assert LATEST_PROTOCOL_VERSION in discovery["supportedVersions"], discovery
         yield client
     finally:
         if process.returncode is None:
@@ -107,8 +110,33 @@ def measure(label, value):
     return size, tokens
 
 
-def improvement(legacy, compact):
-    assert compact[0] < legacy[0] and compact[1] < legacy[1], (legacy, compact)
+def improvement(full, compact):
+    assert compact[0] < full[0] and compact[1] < full[1], (full, compact)
+
+
+def catalog_improvement(full_wire, compact_wire):
+    full = measure("MCP full tools/list", full_wire)
+    compact = measure("MCP default tools/list", compact_wire)
+    improvement(full, compact)
+    print(
+        f"tools/list reduction: {1 - compact[0] / full[0]:.1%} bytes, "
+        f"{1 - compact[1] / full[1]:.1%} tokens",
+        flush=True,
+    )
+
+    # The full Cocos and libGDX catalogs both meet the architecture's 95% target.
+    assert compact[1] * 20 <= full[1], f"catalog exceeds 5% of {full[1]} tokens: {compact[1]}"
+
+
+async def catalog_audit(executable):
+    async with session(executable, os.environ, "serve", "--profile", "full") as full:
+        tools = await full.list_tools()
+        assert tools.tools and not ADVERTISED.intersection(t.name for t in tools.tools)
+        full_wire = full.last_response
+    async with session(executable, os.environ) as compact:
+        tools = await compact.list_tools()
+        assert {t.name for t in tools.tools} == ADVERTISED
+        catalog_improvement(full_wire, compact.last_response)
 
 
 async def cli(executable, env, *arguments):
@@ -151,10 +179,10 @@ async def audit(engine, project, executable):
         full_list_wire = full.last_response
         assert spec in {tool.name for tool in full_list.tools}
         assert not ADVERTISED.intersection(tool.name for tool in full_list.tools)
-        legacy_tree = await call(full, spec)
-        legacy_tree_wire = full.last_response
-        assert legacy_tree.structured_content is not None, legacy_tree
-        assert legacy_tree.content and isinstance(legacy_tree.content[0], TextContent)
+        full_tree = await call(full, spec)
+        full_tree_wire = full.last_response
+        assert full_tree.structured_content is not None, full_tree
+        assert full_tree.content and isinstance(full_tree.content[0], TextContent)
 
     async with session(executable, env) as default:
 
@@ -163,10 +191,7 @@ async def audit(engine, project, executable):
 
         compact_list = await default.list_tools()
         assert {tool.name for tool in compact_list.tools} == ADVERTISED, compact_list
-        improvement(
-            measure("MCP full tools/list", full_list_wire),
-            measure("MCP default tools/list", default.last_response),
-        )
+        catalog_improvement(full_list_wire, default.last_response)
 
         discovery = await call(default, "discover_tools", query=spec, category="SCENE", limit=1)
         discovery_wire = default.last_response
@@ -185,21 +210,62 @@ async def audit(engine, project, executable):
         compact_tree = await read()
         compact_text = plain(compact_tree)
         improvement(
-            measure("MCP legacy tree", legacy_tree_wire),
+            measure("MCP full tree", full_tree_wire),
             measure("MCP default tree", default.last_response),
         )
-        target, label, child = subtree_target(engine, legacy_tree.structured_content)
-        assert label in compact_text and child in compact_text and target not in compact_text, (
+        target, label, child = subtree_target(engine, full_tree.structured_content)
+        assert label in compact_text and child in compact_text and target in compact_text, (
             compact_text
         )
-        identified = plain(await read(args={"include_ids": True}))
-        assert target in identified, identified
+        labels_only = plain(await read(args={"include_ids": False}))
+        assert target not in labels_only, labels_only
         narrowed = plain(await read(args={"root_id": target, "depth": 0, "include_ids": True}))
         assert label in narrowed and target in narrowed and child not in narrowed, narrowed
+        assert "tree incomplete (depth" in narrowed
+        projected = json.loads(
+            plain(
+                await read(
+                    args={"root_id": target, "depth": 0},
+                    output="json",
+                    fields=["objects" if engine == "libgdx" else "root"],
+                )
+            )
+        )
+        assert projected["truncated"] and projected["tree_limits"]["resume_roots"] == [target]
+        if engine == "libgdx":
+            rows_key, id_key, page_tool = "objects", "id", spec
+            page_args = {"children_only": True, "max_nodes": 1}
+            expected = [
+                row["id"]
+                for row in full_tree.structured_content["objects"]
+                if row["parent_id"] is None
+            ]
+        else:
+            rows_key, id_key, page_tool = "nodes", "uuid", "get_node_children"
+            root = full_tree.structured_content["root"]
+            page_args = {"node_uuid": root["uuid"], "page_size": 1}
+            expected = [row["uuid"] for row in root["children"]]
+        collected = []
+        cursor = ""
+        for _ in expected:
+            page = json.loads(
+                plain(
+                    await read(
+                        page_tool,
+                        args={**page_args, "cursor": cursor},
+                        output="json",
+                        fields=[rows_key],
+                    )
+                )
+            )
+            assert len(page[rows_key]) == 1
+            collected.append(page[rows_key][0][id_key])
+            cursor = page.get("next_cursor", "")
+        assert collected == expected and not cursor
         summary = plain(await read(args={"format": "summary", "root_id": target}))
         assert child not in summary, summary
         requested_json = plain(await read(output="json"))
-        assert json.loads(requested_json) == legacy_tree.structured_content
+        assert json.loads(requested_json) == full_tree.structured_content
 
         narrowed_json = plain(
             await read("get_editor_status", fields=["project_path"], output="json")
@@ -213,7 +279,7 @@ async def audit(engine, project, executable):
         assert plain(repeated) == f"not_modified etag={etag}", repeated
         measure("MCP conditional tree hit", default.last_response)
         json_with_etag = json.loads(plain(await read(output="json", etag=True)))
-        assert json_with_etag["result"] == legacy_tree.structured_content
+        assert json_with_etag["result"] == full_tree.structured_content
         json_hit = await read(output="json", if_none_match=json_with_etag["etag"])
         assert json.loads(plain(json_hit)) == {
             "etag": json_with_etag["etag"],
@@ -238,7 +304,7 @@ async def audit(engine, project, executable):
         cli_compact = await cli(executable, env, *cli_tree)
         cli_json = await cli(executable, env, *cli_tree, "--json")
         assert cli_compact.strip() == compact_text.strip(), cli_compact
-        assert json.loads(cli_json) == legacy_tree.structured_content
+        assert json.loads(cli_json) == full_tree.structured_content
         improvement(measure("CLI JSON tree", cli_json), measure("CLI default tree", cli_compact))
         measure("CLI discovery", cli_listing)
         measure("CLI single-tool help", cli_help)
@@ -251,6 +317,20 @@ async def audit(engine, project, executable):
             executable, env, *cli_tree, "--ids", "--root", target, "--depth", "0"
         )
         assert cli_subtree.strip() == narrowed.strip(), cli_subtree
+        if engine == "libgdx":
+            cli_page_args = [*cli_tree, "--children", "--limit", "1", "--json"]
+            first_page = json.loads(await cli(executable, env, *cli_page_args))
+            assert first_page["objects"][0]["id"] == expected[0]
+            second_page = json.loads(
+                await cli(
+                    executable,
+                    env,
+                    *cli_page_args,
+                    "--cursor",
+                    first_page["next_cursor"],
+                )
+            )
+            assert second_page["objects"][0]["id"] == expected[1]
         cli_fields = await cli(
             executable, env, "call", "get_editor_status", "--fields", "project_path", "--json"
         )
@@ -308,6 +388,85 @@ async def audit(engine, project, executable):
             assert (await cli(executable, env, *cli_tree)).strip() == unconditional.strip()
 
 
+async def audit_wide_cocos(project, executable):
+    env = {**os.environ, "COCOS_MCP_PROJECT_PATH": str(project)}
+    canonical = Path(__file__).resolve().parents[2] / "biome-cocos-mcp" / "test-project-3d"
+    assert not project.is_relative_to(canonical), "Use a disposable --wide-tree fixture"
+    assets = (project / "assets").resolve(strict=True)
+    assert assets.is_relative_to(project), "The assets directory must belong to this fixture"
+    scene = (assets / "Observatory.scene").resolve(strict=True)
+    assert scene.is_relative_to(assets), "The scene must belong to the fixture assets"
+    async with (
+        session(executable, env, "serve", "--profile", "full") as full,
+        session(executable, env) as compact,
+    ):
+        await call(full, "open_scene", asset_url="db://assets/Observatory.scene")
+        found = (await call(full, "find_nodes", pattern="SignalTower")).structured_content
+        root = found["nodes"][0]["uuid"]
+        complete = (await call(full, "get_scene_tree", root_id=root, depth=1)).structured_content
+        expected = [row["uuid"] for row in complete["root"]["children"]]
+        assert len(set(expected)) == 205 and not complete["truncated"]
+
+        bounded = plain(
+            await call(
+                compact,
+                "read_game_tool",
+                tool="get_scene_tree",
+                args={"root_id": root},
+                limit=2,
+            )
+        )
+        assert "Page siblings" in bounded and expected[0] in bounded and expected[1] not in bounded
+        first = (await call(full, "get_node_children", node_uuid=root)).structured_content
+        next_cursor = first["next_cursor"]
+        second = json.loads(
+            await cli(
+                executable,
+                env,
+                "tree",
+                "--children",
+                "--root",
+                root,
+                "--cursor",
+                next_cursor,
+                "--json",
+            )
+        )
+        assert not second["truncated"]
+        assert [row["uuid"] for row in first["nodes"] + second["nodes"]] == expected
+
+        selected = expected[-2]
+        edits = 0
+        try:
+            await call(
+                compact,
+                "edit_game_tool",
+                tool="rename_node",
+                args={"node_uuid": selected, "name": "Targeted wide tree edit"},
+            )
+            edits += 1
+            renamed = (
+                await call(full, "find_nodes", pattern="Targeted wide tree edit")
+            ).structured_content
+            assert [row["uuid"] for row in renamed["nodes"]] == [selected]
+            await call(
+                compact,
+                "edit_game_tool",
+                tool="create_node",
+                args={"name": "New sibling", "parent_uuid": root},
+            )
+            edits += 1
+            stale = await compact.call_tool(
+                "read_game_tool",
+                {"tool": "get_node_children", "args": {"node_uuid": root, "cursor": next_cursor}},
+            )
+            assert stale.is_error and "stale_cursor" in str(stale.content)
+        finally:
+            for _ in range(edits):
+                await call(full, "undo")
+    print("Cocos wide tree: 205 ordered siblings, targeted edit and stale cursor verified.")
+
+
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", choices=("cocos", "libgdx"))
@@ -317,11 +476,25 @@ async def main():
         type=Path,
         default=Path(__file__).resolve().parents[2] / "biome-libgdx-mcp",
     )
+    parser.add_argument(
+        "--catalog-only", action="store_true", help="Measure discovery without an editor"
+    )
     parser.add_argument("--cli", help="Path to installed engine CLI")
+    parser.add_argument(
+        "--wide-tree", action="store_true", help="Audit a disposable wide Cocos fixture"
+    )
     args = parser.parse_args()
     executable = args.cli or shutil.which(f"{args.engine}-mcp")
     if not executable:
         parser.error(f"Install {args.engine}-mcp or provide --cli")
+    if args.wide_tree:
+        if args.engine != "cocos" or args.project is None:
+            parser.error("--wide-tree requires cocos and a disposable --project")
+        await audit_wide_cocos(args.project.resolve(strict=True), executable)
+        return
+    if args.catalog_only:
+        await catalog_audit(executable)
+        return
     if args.engine == "cocos":
         if args.project is None:
             parser.error("--project must identify an open Cocos project")

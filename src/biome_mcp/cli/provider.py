@@ -1,53 +1,26 @@
-"""MCPToolProvider — bridges CompactMCP to ToolProvider Protocol.
-
-This is the ONLY file in cli/ that imports mcp. Guard with try/except.
-"""
+"""Synchronous CLI access to a native Biome FastMCP server."""
 from __future__ import annotations
 
 import asyncio
 from contextlib import nullcontext
 from typing import Any
 
+from fastmcp import FastMCP
+
 from biome_mcp.cli.app import ToolInfo
 from biome_mcp.errors import BiomeError, ErrorCode
 from biome_mcp.hooks import run_post_hooks
+from biome_mcp.mcp.compose import CompactMCP
 from biome_mcp.models.result import CommandResult
-
-try:
-    from biome_mcp.mcp.compose import CompactMCP
-except ImportError:
-    CompactMCP = None  # type: ignore[assignment,misc]
-
-try:
-    from biome_mcp.circuit_breaker import CircuitBreaker
-except ImportError:
-    CircuitBreaker = None  # type: ignore[assignment,misc]
-
-try:
-    from biome_mcp.metrics import MetricsCollector
-except ImportError:
-    MetricsCollector = None  # type: ignore[assignment,misc]
-
-
-def _flatten_result(raw: Any) -> str:
-    if isinstance(raw, str):
-        return raw
-    if isinstance(raw, list):
-        return "\n".join(
-            item.text if hasattr(item, "text") else str(item) for item in raw
-        )
-    if hasattr(raw, "text"):
-        return raw.text
-    return str(raw)
 
 
 def _extract_effect(tool: Any) -> str | None:
     ann = getattr(tool, "annotations", None)
     if ann is None:
         return None
-    if getattr(ann, "readOnlyHint", False):
+    if getattr(ann, "read_only_hint", False):
         return "read"
-    if getattr(ann, "destructiveHint", False):
+    if getattr(ann, "destructive_hint", False):
         return "delete"
     return "write"
 
@@ -64,7 +37,7 @@ class MCPToolProvider:
 
     def __init__(
         self,
-        mcp: Any,
+        mcp: FastMCP,
         *,
         metrics: Any = None,
         circuit_breaker: Any = None,
@@ -78,15 +51,19 @@ class MCPToolProvider:
 
     def list_tools(self) -> list[ToolInfo]:
         if self._tools_cache is None:
+            listing = (
+                self._mcp.list_registered_tools if isinstance(self._mcp, CompactMCP)
+                else self._mcp.list_tools
+            )
             self._tools_cache = [
-                self._make_tool_info(name, tool)
-                for name, tool in self._mcp._tool_manager._tools.items()
+                self._make_tool_info(tool.name, tool)
+                for tool in asyncio.run(listing())
             ]
         return self._tools_cache
 
     def get_tool(self, name: str) -> ToolInfo | None:
-        """O(1) direct dict lookup — never calls list_tools."""
-        tool = self._mcp._tool_manager._tools.get(name)
+        """Resolve one visible tool without listing the catalog."""
+        tool = asyncio.run(self._mcp.get_tool(name))
         if tool is None:
             return None
         return self._make_tool_info(name, tool)
@@ -146,7 +123,12 @@ class MCPToolProvider:
 
     async def _call_async(self, name: str, args: dict[str, Any]) -> str:
         raw = await self._mcp.call_tool(name, args)
-        text = _flatten_result(raw)
+        text = "\n".join(
+            item.text if hasattr(item, "text") else item.model_dump_json(by_alias=True)
+            for item in raw.content
+        )
+        if raw.is_error:
+            raise BiomeError(ErrorCode.INTERNAL_ERROR, text)
         return await run_post_hooks(name, args, text, None)
 
     def _make_tool_info(self, name: str, tool: Any) -> ToolInfo:

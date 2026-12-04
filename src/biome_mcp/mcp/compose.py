@@ -1,16 +1,21 @@
-"""CompactMCP — an MCPServer subclass with schema hooks and strict argument validation."""
+"""FastMCP composition with compact schemas and conditional text results."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
+from copy import deepcopy
 from typing import Any
 
-from mcp.server.mcpserver import MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import CallToolResult, TextContent, ToolAnnotations
+from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
+from fastmcp.server.dependencies import get_context
+from fastmcp.server.transforms import GetToolNext, Transform
+from fastmcp.tools import FunctionTool, Tool, ToolResult
+from fastmcp.utilities.versions import VersionSpec
+from mcp_types import TextContent, ToolAnnotations
 
-from biome_mcp.mcp.cache import ETagStore
 from biome_mcp.models.descriptor import CommandDescriptor, CommandEffect
 
 SchemaHook = Callable[[str, dict[str, Any]], None]
@@ -70,11 +75,35 @@ def inject_extras(
     return hook
 
 
-def apply_schema_hooks(mcp: MCPServer, hooks: Sequence[SchemaHook]) -> None:
-    """Apply hooks to all currently registered tools."""
-    for tool_name, tool in mcp._tool_manager._tools.items():
-        for hook in hooks:
-            hook(tool_name, tool.parameters)
+class _ToolSchemas(Transform):
+    def __init__(self, hooks: Sequence[SchemaHook], *, auto_title: bool = False) -> None:
+        self.hooks = tuple(hooks)
+        self.auto_title = auto_title
+
+    def _apply(self, tool: Tool) -> Tool:
+        updates: dict[str, Any] = {}
+        if self.hooks:
+            schema = deepcopy(tool.parameters)
+            for hook in self.hooks:
+                hook(tool.name, schema)
+            updates["parameters"] = schema
+        if self.auto_title and not tool.title:
+            updates["title"] = tool.name.replace("_", " ").title()
+        return tool.model_copy(update=updates) if updates else tool
+
+    async def list_tools(self, tools: Sequence[Tool]) -> Sequence[Tool]:
+        return [self._apply(tool) for tool in tools]
+
+    async def get_tool(
+        self, name: str, call_next: GetToolNext, *, version: VersionSpec | None = None,
+    ) -> Tool | None:
+        tool = await call_next(name, version=version)
+        return self._apply(tool) if tool is not None else None
+
+
+def apply_schema_hooks(mcp: FastMCP, hooks: Sequence[SchemaHook]) -> None:
+    """Apply schema hooks to the server's tool catalog and lookups."""
+    mcp.add_transform(_ToolSchemas(hooks))
 
 
 def descriptor_to_annotations(d: CommandDescriptor) -> ToolAnnotations:
@@ -91,8 +120,8 @@ def descriptor_to_annotations(d: CommandDescriptor) -> ToolAnnotations:
     )
 
 
-class CompactMCP(MCPServer):
-    """MCPServer with compact schemas and optional strict argument validation."""
+class CompactMCP(FastMCP):
+    """FastMCP server with schema hooks and conditional text results."""
 
     def __init__(
         self,
@@ -104,52 +133,64 @@ class CompactMCP(MCPServer):
         **kwargs: Any,
     ) -> None:
         super().__init__(name, **kwargs)
-        self._schema_hooks: tuple[SchemaHook, ...] = tuple(schema_hooks)
+        self.add_transform(_ToolSchemas(schema_hooks, auto_title=True))
         self._reject_unknown_args = reject_unknown_args
-        self._etag_store: ETagStore | None = ETagStore() if etag_cache else None
+        self._etag_cache = etag_cache
 
-    def add_tool(
-        self, fn, name=None, title=None, description=None,
-        annotations=None, icons=None, meta=None,
-        structured_output: bool = False,
-    ) -> None:
-        tool_name = name or fn.__name__
-        if not title:
-            title = tool_name.replace("_", " ").title()
-        super().add_tool(
-            fn, name=tool_name, title=title, description=description,
-            annotations=annotations, icons=icons, meta=meta,
-            structured_output=structured_output,
+    async def list_registered_tools(self) -> Sequence[Tool]:
+        """List the full callable catalog for direct consumers."""
+        return await super().list_tools(run_middleware=False)
+
+    async def call_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any] | None = None,
+        *,
+        version: VersionSpec | None = None,
+        run_middleware: bool = True,
+    ) -> ToolResult:
+        # FastMCP dispatches here again inside its middleware chain.
+        if run_middleware or (not arguments and not self._etag_cache):
+            return await super().call_tool(
+                name, arguments, version=version, run_middleware=run_middleware,
+            )
+
+        arguments = arguments or {}
+        tool = await self.get_tool(name, version=version)
+        validated_arguments = arguments
+        if tool is not None and tool.parameters.get("additionalProperties") is False:
+            properties = tool.parameters.get("properties", {})
+            unknown = set(arguments) - properties.keys()
+            if unknown and self._reject_unknown_args:
+                joined = ", ".join(sorted(unknown))
+                raise ToolError(f"unknown argument(s) for tool {name}: {joined}")
+            if unknown and isinstance(tool, FunctionTool):
+                validated_arguments = {
+                    key: value for key, value in arguments.items() if key in properties
+                }
+
+        result = await super().call_tool(
+            name, validated_arguments, version=version, run_middleware=False,
         )
-        tool = self._tool_manager._tools.get(tool_name)
-        if tool is not None:
-            for hook in self._schema_hooks:
-                hook(tool_name, tool.parameters)
+        if (
+            not self._etag_cache or result.is_error
+            or tool is None or tool.annotations is None or not tool.annotations.read_only_hint
+            or tool.output_schema is not None or result.structured_content is not None
+            or len(result.content) != 1 or not isinstance(result.content[0], TextContent)
+        ):
+            return result
 
-    async def call_tool(self, name: str, arguments: dict[str, Any], context=None) -> Any:
-        if self._reject_unknown_args:
-            tool = self._tool_manager.get_tool(name)
-            if tool is not None and tool.parameters.get("additionalProperties") is False:
-                properties = tool.parameters.get("properties", {})
-                unknown = sorted(set(arguments) - set(properties))
-                if unknown:
-                    joined = ", ".join(unknown)
-                    raise ToolError(f"unknown argument(s) for tool {name}: {joined}")
-
-        # ETag: check cache BEFORE calling the tool (not_modified short-circuit)
-        # format: "not_modified etag=<16char_hex>"
-        if self._etag_store is not None:
-            args_key = json.dumps(arguments, sort_keys=True, default=str)
-            prev = self._etag_store.get(name, args_key)
-            if prev is not None:
-                return CallToolResult(
-                    content=[TextContent(type="text", text=f"not_modified etag={prev}")],
-                )
-
-        result = await super().call_tool(name, arguments, context)
-
-        if self._etag_store is not None and isinstance(result, CallToolResult):
-            text = "".join(c.text for c in result.content if hasattr(c, "text"))
-            self._etag_store.compute(name, args_key, text)
-
-        return result
+        content = result.content[0]
+        representation = json.dumps(
+            [name, arguments, content.model_dump(mode="json", by_alias=True), result.meta],
+            sort_keys=True, separators=(",", ":"), default=str,
+        )
+        tag = hashlib.sha256(representation.encode()).hexdigest()[:16]
+        meta = {**(result.meta or {}), "dev.biome/etag": tag}
+        try:
+            request = get_context().request_context
+        except RuntimeError:
+            request = None
+        if request and request.meta and request.meta.get("dev.biome/ifNoneMatch") == tag:
+            content = content.model_copy(update={"text": f"not_modified etag={tag}"})
+        return result.model_copy(update={"content": [content], "meta": meta})

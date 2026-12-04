@@ -1,8 +1,9 @@
 import json
 
 import pytest
-from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import CallToolResult, TextContent
+from fastmcp.exceptions import ToolError
+from fastmcp.tools import ToolResult
+from mcp_types import TextContent
 
 from biome_mcp.mcp.agent_surface import AGENT_TOOLS, AgentMCP, compact_text
 
@@ -34,21 +35,23 @@ def live():
     @server.tool()
     def get_scene_tree(
         format: str = "json", max_nodes: int = 1000, root_id: str = ""
-    ) -> CallToolResult:
+    ) -> ToolResult:
         state["reads"] += 1
         data = (
             {"format": "text", "text": state["name"], "count": 1}
             if format == "text"
             else {"root": {"name": state["name"]}}
         )
-        return CallToolResult(
+        if "tree_limits" in state:
+            data.update(truncated=True, tree_limits=state["tree_limits"])
+        return ToolResult(
             content=[TextContent(type="text", text=json.dumps(data))], structured_content=data
         )
 
     @server.tool()
-    def rename() -> CallToolResult:
+    def rename() -> ToolResult:
         state["name"] = "Second"
-        return CallToolResult(content=[], structured_content={"name": "Second"})
+        return ToolResult(content=[], structured_content={"name": "Second"})
 
     server.register_agent_tools()
     return server, state
@@ -95,3 +98,78 @@ async def test_plain_output_projection_and_conditionals_read_fresh(live):
         "get_scene_tree", {"format": "text"}, write=False, fields=["text", "count", "format"]
     )
     assert fields.content[0].text == "text: Second\ncount: 1\nformat: text"
+
+
+async def test_tree_limits_survive_projection_and_text_clipping(live):
+    server, state = live
+    state["name"] = "\n".join(f"{i} " + "🎮" * 75 for i in range(120))
+    limits = {
+        "reasons": ["depth"],
+        "root_id": "root",
+        "depth": 0,
+        "max_nodes": 50,
+        "resume_roots": ["child"],
+    }
+    state["tree_limits"] = limits
+    projected = await server.invoke(
+        "get_scene_tree", {}, write=False, output="json", fields=["root"]
+    )
+    payload = json.loads(projected.content[0].text)
+    assert payload["tree_limits"] == limits and payload["root"]["name"] == state["name"]
+    compact = await server.invoke("get_scene_tree", {}, write=False, etag=True)
+    text = compact.content[0].text
+    assert text.startswith("etag=")
+    assert len(text.encode("utf-8")) <= 16000
+    assert all(row.endswith("🎮" * 75) for row in text.splitlines()[3:])
+    assert "tree incomplete (depth)" in text
+    assert 'Continue with root_id="child"' in text
+    assert "output clipped" in text and "output=json" in text
+
+
+async def test_explicit_full_stage_child_list_does_not_skip_rows(live):
+    server, _ = live
+    server.catalog["get_node_children"] = {"effect": "RO", "args": {"cursor": {"default": ""}}}
+
+    @server.tool()
+    def get_node_children(page_size: int = -1) -> ToolResult:
+        assert page_size == -1
+        return ToolResult(
+            content=[], structured_content={"nodes": [{"id": f"id-{i}"} for i in range(55)]}
+        )
+
+    result = await server.invoke("get_node_children", {"page_size": -1}, write=False)
+    text = result.content[0].text
+    assert "id-54" in text and "more rows" not in text
+
+
+async def test_compact_read_preserves_resource_links(live):
+    from mcp_types import ResourceLink
+
+    server, _ = live
+    server.catalog["linked"] = {"effect": "RO", "args": {}, "category": "", "summary": ""}
+
+    @server.tool()
+    def linked() -> ToolResult:
+        return ToolResult(
+            content=[ResourceLink(name="detail", uri="biome://detail", type="resource_link")],
+            structured_content={"name": "item"},
+        )
+
+    result = await server.call_tool("read_game_tool", {"tool": "linked"})
+    assert isinstance(result.content[0], ResourceLink)
+    assert result.structured_content == {"name": "item"}
+
+
+def test_cli_refuses_summary_only_child_pages(monkeypatch, capsys):
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from biome_mcp.cli.engine import engine_cli
+
+    catalog = {"get_world_tree": {"args": {"children_only": {}, "cursor": {}}}}
+    bridge = SimpleNamespace(disconnect=AsyncMock())
+    for flag in ([], ["--world"]):
+        monkeypatch.setattr(sys, "argv", ["game", "tree", *flag, "--children", "--summary"])
+        assert engine_cli(lambda *_: None, lambda: bridge, catalog) == 1
+        assert "--summary is unavailable for child pages" in capsys.readouterr().err

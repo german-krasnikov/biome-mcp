@@ -1,12 +1,11 @@
 [project]
 name = "biome-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "Common MCP/CLI framework for agent-driven tools — batch, compress, lazy init, plain text first"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["fastmcp==4.2.6"]
 
 [project.optional-dependencies]
-mcp = ["mcp>=2.3.0,<3"]
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",

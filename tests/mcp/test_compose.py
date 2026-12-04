@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from mcp.server.mcpserver.exceptions import ToolError
+from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
 
 from biome_mcp.mcp.compose import (
     CompactMCP,
@@ -76,7 +77,7 @@ def test_inject_extras_no_overwrite():
 
 
 @pytest.mark.anyio
-async def test_compact_mcp_add_tool_applies_hooks():
+async def test_compact_mcp_applies_hooks_to_registered_tools():
     hooks_called: list[tuple[str, dict]] = []
 
     def spy_hook(name: str, schema: dict) -> None:
@@ -88,22 +89,23 @@ async def test_compact_mcp_add_tool_applies_hooks():
         return x
 
     server.add_tool(my_tool)
+    (tool,) = await server.list_registered_tools()
     assert len(hooks_called) == 1
     assert hooks_called[0][0] == "my_tool"
-    tool = server._tool_manager._tools["my_tool"]
     assert tool.parameters.get("additionalProperties") is False
 
 
 @pytest.mark.anyio
-async def test_compact_mcp_structured_output_default_false():
+async def test_compact_mcp_supports_plain_text_tools():
     server = CompactMCP("test")
 
+    @server.tool(output_schema=None)
     def my_tool(x: str) -> str:
         return x
 
-    server.add_tool(my_tool)
-    tool = server._tool_manager._tools["my_tool"]
+    tool = await server.get_tool("my_tool")
     assert tool.output_schema is None
+    assert (await server.call_tool("my_tool", {"x": "text"})).structured_content is None
 
 
 @pytest.mark.anyio
@@ -130,29 +132,27 @@ async def test_compact_mcp_no_reject_by_default():
     assert result is not None
 
 
-def test_apply_schema_hooks():
-    from mcp.server.mcpserver import MCPServer
-
-    server = MCPServer("test")
+async def test_apply_schema_hooks():
+    server = FastMCP("test")
 
     def my_tool(a: str) -> str:
         return a
 
     server.add_tool(my_tool)
     apply_schema_hooks(server, [forbid_extra_properties, strip_titles])
-    tool = server._tool_manager._tools["my_tool"]
+    tool = await server.get_tool("my_tool")
     assert tool.parameters.get("additionalProperties") is False
     assert "title" not in tool.parameters
 
 
-def test_auto_title():
+async def test_auto_title():
     server = CompactMCP("test")
 
     def find_objects(query: str) -> str:
         return query
 
     server.add_tool(find_objects)
-    tool = server._tool_manager._tools["find_objects"]
+    tool = await server.get_tool("find_objects")
     assert tool.title == "Find Objects"
 
 
@@ -183,14 +183,14 @@ def test_descriptor_to_annotations(effect, blast, expect):
 
 @pytest.mark.anyio
 async def test_structured_output_passthrough():
-    """structured_output=True no longer hardcoded to False."""
+    """The native decorator infers a schema for an annotated return value."""
     server = CompactMCP("test")
 
     def my_tool(x: str) -> str:
         return x
 
-    server.add_tool(my_tool, structured_output=True)
-    tool = server._tool_manager._tools["my_tool"]
+    server.add_tool(my_tool)
+    tool = await server.get_tool("my_tool")
     assert tool.output_schema is not None
 
 
@@ -221,7 +221,7 @@ def test_truncate_descriptions_short_unchanged():
 # --- generate_catalog ---
 
 
-def test_generate_catalog_groups_by_namespace():
+async def test_generate_catalog_groups_by_namespace():
     from biome_mcp.mcp.catalog import generate_catalog
 
     server = CompactMCP("test")
@@ -238,7 +238,7 @@ def test_generate_catalog_groups_by_namespace():
     server.add_tool(scene_list)
     server.add_tool(scene_find)
     server.add_tool(asset_import)
-    catalog = generate_catalog(server)
+    catalog = await generate_catalog(server)
     assert "scene:" in catalog
     assert "asset:" in catalog
     assert "scene_list(query)" in catalog
@@ -246,98 +246,18 @@ def test_generate_catalog_groups_by_namespace():
     assert "asset_import(path)" in catalog
 
 
-# --- ETag short-circuit ---
+@pytest.mark.parametrize("cache", [True, False])
+async def test_repeated_unconditional_calls_always_execute(cache):
+    server = CompactMCP("test", etag_cache=cache)
+    calls = []
 
+    @server.tool(output_schema=None)
+    def append_item(x: str) -> str:
+        calls.append(x)
+        return str(len(calls))
 
-# --- ETag NOT_MODIFIED (Feature 4) ---
-
-
-@pytest.mark.anyio
-async def test_etag_first_call_full_result():
-    """S1: first call → full result, etag stored."""
-    import re
-    server = CompactMCP("test", etag_cache=True)
-    call_count = 0
-
-    def my_tool(x: str) -> str:
-        nonlocal call_count
-        call_count += 1
-        return "hello world " * 20
-
-    server.add_tool(my_tool)
-    r1 = await server.call_tool("my_tool", {"x": "a"})
-    text1 = r1.content[0].text
-    assert "hello world" in text1
-    assert call_count == 1
-    # Must not be a not_modified response
-    assert not re.match(r"not_modified etag=", text1)
-
-
-@pytest.mark.anyio
-async def test_etag_second_call_not_modified():
-    """S2: second call same args → not_modified, tool NOT called again."""
-    server = CompactMCP("test", etag_cache=True)
-    call_count = 0
-
-    def my_tool(x: str) -> str:
-        nonlocal call_count
-        call_count += 1
-        return "payload"
-
-    server.add_tool(my_tool)
-    await server.call_tool("my_tool", {"x": "a"})
-    r2 = await server.call_tool("my_tool", {"x": "a"})
-    text2 = r2.content[0].text
-    assert call_count == 1  # tool NOT called second time
-    assert text2.startswith("not_modified etag=")
-
-
-@pytest.mark.anyio
-async def test_etag_args_change_full_result():
-    """S3: args change → cache miss → full result."""
-    server = CompactMCP("test", etag_cache=True)
-    call_count = 0
-
-    def my_tool(x: str) -> str:
-        nonlocal call_count
-        call_count += 1
-        return f"result-{x}"
-
-    server.add_tool(my_tool)
-    await server.call_tool("my_tool", {"x": "a"})
-    r2 = await server.call_tool("my_tool", {"x": "b"})
-    assert call_count == 2
-    assert "result-b" in r2.content[0].text
-
-
-@pytest.mark.anyio
-async def test_etag_disabled_always_calls_tool():
-    """S4: etag_cache=False → no short-circuit."""
-    server = CompactMCP("test", etag_cache=False)
-    call_count = 0
-
-    def my_tool(x: str) -> str:
-        nonlocal call_count
-        call_count += 1
-        return "payload"
-
-    server.add_tool(my_tool)
-    await server.call_tool("my_tool", {"x": "a"})
-    await server.call_tool("my_tool", {"x": "a"})
-    assert call_count == 2
-
-
-@pytest.mark.anyio
-async def test_etag_text_format():
-    """S5: etag format matches 'not_modified etag=[0-9a-f]{16}'."""
-    import re
-    server = CompactMCP("test", etag_cache=True)
-
-    def my_tool(x: str) -> str:
-        return "payload"
-
-    server.add_tool(my_tool)
-    await server.call_tool("my_tool", {"x": "a"})
-    r2 = await server.call_tool("my_tool", {"x": "a"})
-    text = r2.content[0].text
-    assert re.fullmatch(r"not_modified etag=[0-9a-f]{16}", text)
+    for expected in ["1", "2"]:
+        result = await server.call_tool("append_item", {"x": "a"})
+        assert result.content[0].text == expected
+        assert not result.meta
+    assert calls == ["a", "a"]

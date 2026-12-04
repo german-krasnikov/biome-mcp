@@ -1,20 +1,19 @@
-"""biome_mcp.mcp facade re-exports the SDK's ToolError and Context for callers
-that should not import `mcp.server.mcpserver.*` paths directly."""
+"""The MCP facade exposes the native FastMCP types."""
 
 from __future__ import annotations
 
 
 def test_tool_error_reexported():
-    from mcp.server.mcpserver.exceptions import ToolError as SdkToolError
+    from fastmcp.exceptions import ToolError as NativeToolError
 
     from biome_mcp.mcp import ToolError
 
-    assert ToolError is SdkToolError
+    assert ToolError is NativeToolError
 
 
 def test_context_reexported():
-    from mcp.server.mcpserver import Context as SdkContext
+    from fastmcp import Context as NativeContext
 
     from biome_mcp.mcp import Context
 
-    assert Context is SdkContext
+    assert Context is NativeContext
