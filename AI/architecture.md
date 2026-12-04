@@ -218,7 +218,19 @@ biome-mcp generates stubs, never executes the code — sandbox is adapter concer
 
 ## Facts Injection Pattern
 
-Core decisions define abstract rules. Engine adapters provide facts.
+The `biome-game-engine-core-mcp` repository owns editor-domain rules shared
+across engines. Its Python package is `biome-editor-core`. For example,
+`dsl/contracts.biome` specifies the empty-console sentinel and requires
+reference validation to count missing references. Put the shared decision and independent examples in the
+game-engine core. Each engine adapter supplies native facts and applies changes
+through its editor API. Adapters implementing these interfaces require the
+package at install time and inherit from its actual classes.
+
+`biome-mcp` owns reusable MCP and CLI behavior such as dispatch, response
+budgets, and transport retries. A rule shared with a browser client can belong
+here. When moving a game rule to the core, identify the consumers, run the same
+examples through them, and count the places that need an edit when the rule
+changes. Compile DSL locally and verify generated artifacts against the source.
 
 ```python
 # biome-mcp: generic retry rule
