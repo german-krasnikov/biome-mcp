@@ -37,6 +37,10 @@ def run_follow(
         _err("error: call requires a tool name")
         return 3
 
+    if max_polls is not None and max_polls < 1:
+        _err("error: --max-polls must be positive")
+        return 3
+
     name, *rest = argv
     from biome_mcp.cli.generic import parse_kv
 
@@ -49,6 +53,14 @@ def run_follow(
     if not hasattr(provider, "call_tool_async"):
         _err("error: provider does not support --follow")
         return 1
+
+    info = provider.get_tool(name)
+    if info is None:
+        _err(f"error: tool '{name}' not found")
+        return 2
+    if info.get("effect") != "read":
+        _err("error: --follow accepts only tools declared read-only")
+        return 3
 
     policy = follow if follow is not None else _FP()
 

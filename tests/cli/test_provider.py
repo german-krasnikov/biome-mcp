@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from fastmcp.tools import ToolResult
 
 from biome_mcp.circuit_breaker import CircuitBreaker
@@ -138,3 +139,25 @@ def test_native_fastmcp_cli_preserves_text_effect_and_call_errors():
     assert provider.get_tool("inspect_item")["effect"] == "read"
     assert provider.call_tool_sync("inspect_item", {"value": "ok"}).text == "ok"
     assert provider.call_tool_sync("inspect_item", {}).error_code is not None
+
+
+@pytest.mark.parametrize(
+    ("exception", "expected_status", "expected_code"),
+    [
+        (TimeoutError("deadline"), "timed_out", None),
+        (ConnectionResetError("lost"), "failed", "connection_lost"),
+    ],
+)
+async def test_async_provider_preserves_transport_failure_category(
+    exception, expected_status, expected_code,
+):
+    from biome_mcp.cli.provider import MCPToolProvider
+
+    mcp = make_fake_mcp()
+    mcp.call_tool.side_effect = exception
+
+    result = await MCPToolProvider(mcp).call_tool_async("test_tool", {})
+
+    assert result.status == expected_status
+    assert result.error_code == expected_code
+    assert result.text == str(exception)

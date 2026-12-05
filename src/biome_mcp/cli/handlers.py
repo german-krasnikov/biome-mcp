@@ -8,8 +8,9 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from biome_mcp.errors import BiomeError, ErrorCode
+from biome_mcp.models.result import CommandStatus
 
-from ._constants import BUILTIN_DESCS, BUILTIN_USAGE, TOOL_HINT_THRESHOLD
+from ._constants import BUILTIN_DESCS, BUILTIN_USAGE, EXIT_MAP, TOOL_HINT_THRESHOLD
 from .formatters import (
     matches_effect,
     matches_grep,
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
     from biome_mcp.cli.app import ToolProvider
     from biome_mcp.cli.connection import ConnectionSpec
     from biome_mcp.cli.follow_policy import FollowPolicy
+    from biome_mcp.models.result import CommandResult
     from biome_mcp.schema_registry import SchemaRegistry
 
 _Handler = Callable[[list[str]], int]
@@ -135,6 +137,27 @@ def make_describe_handler(
     return handler
 
 
+def _exit_code_for_result(result: CommandResult) -> int:
+    """Map the outcome of this operation, not a reported task's state.
+
+    Presentation limits do not change the outcome. Pending input is unfinished,
+    and the provider's text retains its continuation details.
+    """
+    match result.status:
+        case CommandStatus.OK:
+            return 0
+        case CommandStatus.INVALID_ARGS:
+            return EXIT_MAP[ErrorCode.INVALID_ARGUMENTS]
+        case CommandStatus.CANCELLED:
+            return EXIT_MAP[ErrorCode.CANCELLED]
+        case CommandStatus.TIMED_OUT:
+            return EXIT_MAP[ErrorCode.TIMEOUT]
+        case CommandStatus.FAILED | CommandStatus.UNKNOWN:
+            return EXIT_MAP.get(str(result.error_code), 1)
+        case _:
+            return 1
+
+
 def make_call_handler(
     provider: ToolProvider,
     spec: ConnectionSpec | None = None,
@@ -152,6 +175,9 @@ def make_call_handler(
         known, rest = p.parse_known_args(argv)
 
         if known.follow is not None:
+            if known.dry_run:
+                _err("error: --follow cannot be combined with --dry-run")
+                return 3
             from .follow_handler import run_follow
             return run_follow(provider, rest, known.follow, known.max_polls, spec, follow)
 
@@ -198,7 +224,7 @@ def make_call_handler(
         print(result.text)
         if not result.complete:
             print("[truncated — use compress=true or reduce scope]")
-        return 0
+        return _exit_code_for_result(result)
 
     return handler
 

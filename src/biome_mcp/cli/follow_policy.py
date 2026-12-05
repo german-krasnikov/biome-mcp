@@ -36,7 +36,7 @@ class FollowPolicy:  # dsl/models/follow-policy.data-contract
     # Clamp user-supplied interval to [min, max] seconds
     interval_bounds: tuple[float, float] = (0.0, 3600.0)
 
-    # Suppress up to N consecutive transient errors before exiting 1
+    # Retry up to N consecutive generic failures of a read-only query
     max_retries: int = 0
 
     # Per-poll asyncio.wait_for timeout (None = no timeout)

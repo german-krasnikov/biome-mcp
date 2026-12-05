@@ -6,12 +6,13 @@ from contextlib import nullcontext
 from typing import Any
 
 from fastmcp import FastMCP
+from fastmcp.exceptions import NotFoundError, ValidationError
 
 from biome_mcp.cli.app import ToolInfo
 from biome_mcp.errors import BiomeError, ErrorCode
 from biome_mcp.hooks import run_post_hooks
 from biome_mcp.mcp.compose import CompactMCP
-from biome_mcp.models.result import CommandResult
+from biome_mcp.models.result import CommandResult, CommandStatus
 
 
 def _extract_effect(tool: Any) -> str | None:
@@ -86,6 +87,16 @@ class MCPToolProvider:
             self._cb.record_failure()
         if isinstance(exc, BiomeError):
             return CommandResult.error(exc.code, exc.message)
+        if isinstance(exc, ValidationError):
+            return CommandResult(
+                CommandStatus.INVALID_ARGS, str(exc), error_code=ErrorCode.INVALID_ARGUMENTS,
+            )
+        if isinstance(exc, NotFoundError):
+            return CommandResult.error(ErrorCode.COMMAND_NOT_FOUND, str(exc))
+        if isinstance(exc, TimeoutError):
+            return CommandResult.timed_out(str(exc))
+        if isinstance(exc, (ConnectionError, EOFError)):
+            return CommandResult.error(ErrorCode.CONNECTION_LOST, str(exc))
         return CommandResult.error(ErrorCode.INTERNAL_ERROR, str(exc))
 
     def call_tool_sync(self, name: str, args: dict[str, Any]) -> CommandResult:
