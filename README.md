@@ -1,20 +1,18 @@
 # biome-mcp
 
-[Documentation](https://german-krasnikov.github.io/biome-mcp/)
-
-A Python framework for developers building local Model Context Protocol (MCP) servers and command-line tools. Use it to expose typed tools, validate calls, return compact results, and run related commands in batches. Each application supplies its own tools and connection to the browser or editor.
+Build local Model Context Protocol (MCP) servers and command-line tools with a shared Python framework.
 
 ## Terminal demo
 
+The terminal examples use the Cocos MCP adapter’s CLI and call the Biome MCP library directly.
+
 ![Animated terminal showing the commands and recorded output for five tasks.](docs/assets/readme-cli.svg)
 
-The reel shows five recorded tasks. [Read the copyable commands and results](docs/cli-gallery.md).
-
-## Claude Desktop-style replay
+**Claude Desktop-style replay** · An illustration using the same recorded terminal results, not a live Claude conversation or MCP session.
 
 ![Illustrative Claude Desktop-style replay of the same five recorded terminal results.](docs/assets/readme-mcp.svg)
 
-This is an illustrative replay of terminal results, not a recording of a Claude conversation or MCP calls.
+[Read the copyable commands and results](docs/cli-gallery.md) · [Documentation](https://german-krasnikov.github.io/biome-mcp/)
 
 <details>
 <summary>How to reproduce the replay</summary>
@@ -24,6 +22,8 @@ Run the gallery commands through an independently configured terminal connector,
 </details>
 
 ## First result from a terminal
+
+The framework exposes typed tools, validates calls, returns compact results, and runs related commands in batches. Each adapter supplies its own tools and connection to the browser or editor.
 
 This library does not install a standalone CLI. [Cocos MCP](https://github.com/german-krasnikov/biome-cocos-mcp) uses Biome's shared CLI code to publish its own commands. With Git, Python 3.11 or later and [uv](https://docs.astral.sh/uv/), try describing a tool from that adapter's checkout.
 
