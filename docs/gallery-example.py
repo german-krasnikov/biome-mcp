@@ -1,4 +1,4 @@
-"""Run a tool and a result-dependent batch with the shared Biome MCP library."""
+"""Run a tool, a dependent batch, or an interactive example shell."""
 import argparse
 import asyncio
 
@@ -6,6 +6,8 @@ from fastmcp import Client
 
 from biome_mcp.batch.executor import BatchExecutor
 from biome_mcp.batch.parser import parse_batch
+from biome_mcp.cli.app import BiomeCLI
+from biome_mcp.cli.provider import MCPToolProvider
 from biome_mcp.mcp.compose import CompactMCP, strip_titles
 from biome_mcp.models.result import CommandResult
 
@@ -44,11 +46,15 @@ async def run_batch(seconds: int, fps: int, kib_per_frame: int) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=["tool", "batch"])
-    parser.add_argument("--seconds", type=int, required=True)
-    parser.add_argument("--fps", type=int, required=True)
+    parser.add_argument("task", choices=["tool", "batch", "shell"])
+    parser.add_argument("--seconds", type=int)
+    parser.add_argument("--fps", type=int)
     parser.add_argument("--kib-per-frame", type=int, default=128)
     args = parser.parse_args()
+    if args.task == "shell":
+        BiomeCLI(MCPToolProvider(server), name="capture").dispatch(["shell"])
+    if args.seconds is None or args.fps is None:
+        parser.error("--seconds and --fps are required for tool and batch")
     if args.task == "tool":
         asyncio.run(run_tool(args.seconds, args.fps))
     else:
