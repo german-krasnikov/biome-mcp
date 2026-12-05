@@ -2,9 +2,9 @@
 
 See how a consumer uses the shared CLI for discovery, signatures, effect labels, and installed skills.
 
-These examples use the **Cocos MCP CLI**, a consumer of the library, because this repository does not ship a standalone CLI. They were recorded on Cocos MCP revision `d8296de` with its locked dependencies. The commands read local discovery data and do not open Creator, query a scene, or execute a tool.
+The first three tasks use the **Cocos MCP CLI**, a consumer of the library, because this repository does not ship a standalone CLI. They were recorded on Cocos MCP revision `d8296de` with its locked dependencies. The commands read local discovery data and do not open Creator, query a scene, or execute a tool.
 
-Use Git, Python 3.11 or later and [uv](https://docs.astral.sh/uv/). Run all the commands below from the adapter checkout.
+Use Git, Python 3.11 or later and [uv](https://docs.astral.sh/uv/). Run the first three commands from the adapter checkout.
 
 ```sh
 git clone https://github.com/german-krasnikov/biome-cocos-mcp.git
@@ -45,25 +45,26 @@ Discover the local operation instructions without starting an MCP server.
 </details>
 
 
-## 4. Check the batch signature
+The last two tasks use the project library directly. Run them from your checkout of this repository, using the checked-in [example script](gallery-example.py).
 
-Confirm the batch argument and the possibility of writes before forwarding a command.
+## 4. Call a frame-count tool
+
+From your Biome MCP checkout, use FastMCP to call the local example server. The registered tool computes the number of frames in a twelve-second capture at 24 frames per second.
 
 <details>
 <summary>Command and recorded output</summary>
-<pre><code>uv run --project server --locked --no-dev cocos-mcp describe execute_batch</code></pre>
-<pre><code>execute_batch(commands:list) [RW]
-Run a validated batch of scene reads or atomic supported property edits.</code></pre>
+<pre><code>uv run --no-dev python docs/gallery-example.py tool --seconds 12 --fps 24</code></pre>
+<pre><code>Capture length: 288 frames</code></pre>
 </details>
 
 
-## 5. Check the node property signature
+## 5. Execute a dependent batch
 
-Confirm that this read takes a node UUID, not a scene label.
+From your Biome MCP checkout, estimate capture storage. The executor passes the first step’s frame count into the storage calculation as a named result reference.
 
 <details>
 <summary>Command and recorded output</summary>
-<pre><code>uv run --project server --locked --no-dev cocos-mcp describe get_node_properties</code></pre>
-<pre><code>get_node_properties(node_uuid:string) [RO]
-Inspect local transforms and components of a node.</code></pre>
+<pre><code>uv run --no-dev python docs/gallery-example.py batch --seconds 12 --fps 24 --kib-per-frame 128</code></pre>
+<pre><code>Capture length: 288 frames
+Estimated storage: 36,864 KiB</code></pre>
 </details>

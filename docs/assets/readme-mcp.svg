@@ -2,54 +2,52 @@
 <title id="reel-title">Illustrative Claude Desktop layout · captured CLI results</title>
 <desc id="reel-desc">Five captured results appear in an illustrative UI. This is not a Claude session. The gallery contains full static transcripts.</desc>
 <style>
-    .task1 { animation: task1 21.370s steps(1,end) infinite }
-    @keyframes task1 { 0% { opacity:0 } 1.310248% { opacity:1 } 19.326158%,100% { opacity:0 } }
-    .cmd1 { animation: cmd1 21.370s linear infinite }
-    @keyframes cmd1 { 0% { clip-path:inset(0px 260px 0px 0px) } 1.310248% { clip-path:inset(0px 260px 0px 0px); animation-timing-function:steps(26,end) } 6.176883%,100% { clip-path:inset(0px) } }
-    .row1_0 { animation: row1_0 21.370s steps(1,end) infinite }
-    @keyframes row1_0 { 0% { opacity:0 } 7.393542% { opacity:1 } 19.326158%,100% { opacity:0 } }
-    .transition1 { animation: transition1 21.370s steps(1,end) infinite }
-    @keyframes transition1 { 0% { opacity:0 } 17.126813% { opacity:1 } 19.326158%,100% { opacity:0 } }
-    .task2 { animation: task2 21.370s steps(1,end) infinite }
-    @keyframes task2 { 0% { opacity:0 } 20.074871% { opacity:1 } 39.588208%,100% { opacity:0 } }
-    .cmd2 { animation: cmd2 21.370s linear infinite }
-    @keyframes cmd2 { 0% { clip-path:inset(0px 260px 0px 0px) } 20.074871% { clip-path:inset(0px 260px 0px 0px); animation-timing-function:steps(26,end) } 24.941507%,100% { clip-path:inset(0px) } }
-    .row2_0 { animation: row2_0 21.370s steps(1,end) infinite }
-    @keyframes row2_0 { 0% { opacity:0 } 26.158166% { opacity:1 } 39.588208%,100% { opacity:0 } }
-    .row2_1 { animation: row2_1 21.370s steps(1,end) infinite }
-    @keyframes row2_1 { 0% { opacity:0 } 26.906879% { opacity:1 } 39.588208%,100% { opacity:0 } }
-    .row2_2 { animation: row2_2 21.370s steps(1,end) infinite }
-    @keyframes row2_2 { 0% { opacity:0 } 27.655592% { opacity:1 } 39.588208%,100% { opacity:0 } }
-    .transition2 { animation: transition2 21.370s steps(1,end) infinite }
-    @keyframes transition2 { 0% { opacity:0 } 37.388863% { opacity:1 } 39.588208%,100% { opacity:0 } }
-    .task3 { animation: task3 21.370s steps(1,end) infinite }
-    @keyframes task3 { 0% { opacity:0 } 40.336921% { opacity:1 } 59.101544%,100% { opacity:0 } }
-    .cmd3 { animation: cmd3 21.370s linear infinite }
-    @keyframes cmd3 { 0% { clip-path:inset(0px 300px 0px 0px) } 40.336921% { clip-path:inset(0px 300px 0px 0px); animation-timing-function:steps(30,end) } 45.952270%,100% { clip-path:inset(0px) } }
-    .row3_0 { animation: row3_0 21.370s steps(1,end) infinite }
-    @keyframes row3_0 { 0% { opacity:0 } 47.168928% { opacity:1 } 59.101544%,100% { opacity:0 } }
-    .transition3 { animation: transition3 21.370s steps(1,end) infinite }
-    @keyframes transition3 { 0% { opacity:0 } 56.902199% { opacity:1 } 59.101544%,100% { opacity:0 } }
-    .task4 { animation: task4 21.370s steps(1,end) infinite }
-    @keyframes task4 { 0% { opacity:0 } 59.850257% { opacity:1 } 78.427702%,100% { opacity:0 } }
-    .cmd4 { animation: cmd4 21.370s linear infinite }
-    @keyframes cmd4 { 0% { clip-path:inset(0px 250px 0px 0px) } 59.850257% { clip-path:inset(0px 250px 0px 0px); animation-timing-function:steps(25,end) } 64.529715%,100% { clip-path:inset(0px) } }
-    .row4_0 { animation: row4_0 21.370s steps(1,end) infinite }
-    @keyframes row4_0 { 0% { opacity:0 } 65.746373% { opacity:1 } 78.427702%,100% { opacity:0 } }
-    .row4_1 { animation: row4_1 21.370s steps(1,end) infinite }
-    @keyframes row4_1 { 0% { opacity:0 } 66.495087% { opacity:1 } 78.427702%,100% { opacity:0 } }
-    .transition4 { animation: transition4 21.370s steps(1,end) infinite }
-    @keyframes transition4 { 0% { opacity:0 } 76.228358% { opacity:1 } 78.427702%,100% { opacity:0 } }
-    .task5 { animation: task5 21.370s steps(1,end) infinite }
-    @keyframes task5 { 0% { opacity:0 } 79.176416% { opacity:1 } 99.251287%,100% { opacity:0 } }
-    .cmd5 { animation: cmd5 21.370s linear infinite }
-    @keyframes cmd5 { 0% { clip-path:inset(0px 330px 0px 0px) } 79.176416% { clip-path:inset(0px 330px 0px 0px); animation-timing-function:steps(33,end) } 85.353299%,100% { clip-path:inset(0px) } }
-    .row5_0 { animation: row5_0 21.370s steps(1,end) infinite }
-    @keyframes row5_0 { 0% { opacity:0 } 86.569958% { opacity:1 } 99.251287%,100% { opacity:0 } }
-    .row5_1 { animation: row5_1 21.370s steps(1,end) infinite }
-    @keyframes row5_1 { 0% { opacity:0 } 87.318671% { opacity:1 } 99.251287%,100% { opacity:0 } }
-    .transition5 { animation: transition5 21.370s steps(1,end) infinite }
-    @keyframes transition5 { 0% { opacity:0 } 97.051942% { opacity:1 } 99.251287%,100% { opacity:0 } }
+    .task1 { animation: task1 20.810s steps(1,end) infinite }
+    @keyframes task1 { 0% { opacity:0 } 1.345507% { opacity:1 } 19.846228%,100% { opacity:0 } }
+    .cmd1 { animation: cmd1 20.810s linear infinite }
+    @keyframes cmd1 { 0% { clip-path:inset(0px 260px 0px 0px) } 1.345507% { clip-path:inset(0px 260px 0px 0px); animation-timing-function:steps(26,end) } 6.343104%,100% { clip-path:inset(0px) } }
+    .row1_0 { animation: row1_0 20.810s steps(1,end) infinite }
+    @keyframes row1_0 { 0% { opacity:0 } 7.592504% { opacity:1 } 19.846228%,100% { opacity:0 } }
+    .transition1 { animation: transition1 20.810s steps(1,end) infinite }
+    @keyframes transition1 { 0% { opacity:0 } 17.587698% { opacity:1 } 19.846228%,100% { opacity:0 } }
+    .task2 { animation: task2 20.810s steps(1,end) infinite }
+    @keyframes task2 { 0% { opacity:0 } 20.615089% { opacity:1 } 40.653532%,100% { opacity:0 } }
+    .cmd2 { animation: cmd2 20.810s linear infinite }
+    @keyframes cmd2 { 0% { clip-path:inset(0px 260px 0px 0px) } 20.615089% { clip-path:inset(0px 260px 0px 0px); animation-timing-function:steps(26,end) } 25.612686%,100% { clip-path:inset(0px) } }
+    .row2_0 { animation: row2_0 20.810s steps(1,end) infinite }
+    @keyframes row2_0 { 0% { opacity:0 } 26.862086% { opacity:1 } 40.653532%,100% { opacity:0 } }
+    .row2_1 { animation: row2_1 20.810s steps(1,end) infinite }
+    @keyframes row2_1 { 0% { opacity:0 } 27.630947% { opacity:1 } 40.653532%,100% { opacity:0 } }
+    .row2_2 { animation: row2_2 20.810s steps(1,end) infinite }
+    @keyframes row2_2 { 0% { opacity:0 } 28.399808% { opacity:1 } 40.653532%,100% { opacity:0 } }
+    .transition2 { animation: transition2 20.810s steps(1,end) infinite }
+    @keyframes transition2 { 0% { opacity:0 } 38.395002% { opacity:1 } 40.653532%,100% { opacity:0 } }
+    .task3 { animation: task3 20.810s steps(1,end) infinite }
+    @keyframes task3 { 0% { opacity:0 } 41.422393% { opacity:1 } 60.691975%,100% { opacity:0 } }
+    .cmd3 { animation: cmd3 20.810s linear infinite }
+    @keyframes cmd3 { 0% { clip-path:inset(0px 300px 0px 0px) } 41.422393% { clip-path:inset(0px 300px 0px 0px); animation-timing-function:steps(30,end) } 47.188852%,100% { clip-path:inset(0px) } }
+    .row3_0 { animation: row3_0 20.810s steps(1,end) infinite }
+    @keyframes row3_0 { 0% { opacity:0 } 48.438251% { opacity:1 } 60.691975%,100% { opacity:0 } }
+    .transition3 { animation: transition3 20.810s steps(1,end) infinite }
+    @keyframes transition3 { 0% { opacity:0 } 58.433445% { opacity:1 } 60.691975%,100% { opacity:0 } }
+    .task4 { animation: task4 20.810s steps(1,end) infinite }
+    @keyframes task4 { 0% { opacity:0 } 61.460836% { opacity:1 } 79.384911%,100% { opacity:0 } }
+    .cmd4 { animation: cmd4 20.810s linear infinite }
+    @keyframes cmd4 { 0% { clip-path:inset(0px 230px 0px 0px) } 61.460836% { clip-path:inset(0px 230px 0px 0px); animation-timing-function:steps(23,end) } 65.881788%,100% { clip-path:inset(0px) } }
+    .row4_0 { animation: row4_0 20.810s steps(1,end) infinite }
+    @keyframes row4_0 { 0% { opacity:0 } 67.131187% { opacity:1 } 79.384911%,100% { opacity:0 } }
+    .transition4 { animation: transition4 20.810s steps(1,end) infinite }
+    @keyframes transition4 { 0% { opacity:0 } 77.126382% { opacity:1 } 79.384911%,100% { opacity:0 } }
+    .task5 { animation: task5 20.810s steps(1,end) infinite }
+    @keyframes task5 { 0% { opacity:0 } 80.153772% { opacity:1 } 99.231139%,100% { opacity:0 } }
+    .cmd5 { animation: cmd5 20.810s linear infinite }
+    @keyframes cmd5 { 0% { clip-path:inset(0px 250px 0px 0px) } 80.153772% { clip-path:inset(0px 250px 0px 0px); animation-timing-function:steps(25,end) } 84.959154%,100% { clip-path:inset(0px) } }
+    .row5_0 { animation: row5_0 20.810s steps(1,end) infinite }
+    @keyframes row5_0 { 0% { opacity:0 } 86.208554% { opacity:1 } 99.231139%,100% { opacity:0 } }
+    .row5_1 { animation: row5_1 20.810s steps(1,end) infinite }
+    @keyframes row5_1 { 0% { opacity:0 } 86.977415% { opacity:1 } 99.231139%,100% { opacity:0 } }
+    .transition5 { animation: transition5 20.810s steps(1,end) infinite }
+    @keyframes transition5 { 0% { opacity:0 } 96.972609% { opacity:1 } 99.231139%,100% { opacity:0 } }
 .clean { opacity:0 }
 @media (prefers-reduced-motion: reduce) {
   svg * { animation:none !important }
@@ -80,15 +78,14 @@
     <text class="transition3" opacity="0" x="30" y="227" fill="#54483C">Starting a new conversation…</text>
   </g>
   <g class="task task4" opacity="0" aria-hidden="true">
-<rect x="28" y="58" width="1144" height="43" rx="8" fill="#FFFFFF"/><text class="cmd4" x="48" y="86" fill="#372A22" textLength="250" lengthAdjust="spacingAndGlyphs">Check the batch signature</text><text x="32" y="124" fill="#372A22" font-weight="600">Recorded adapter result</text>
-    <text class="row4_0" x="30" y="153" fill="#54483C" xml:space="preserve">execute_batch(commands:list) [RW]</text>
-    <text class="row4_1" x="30" y="177" fill="#54483C" xml:space="preserve">Run a validated batch of scene reads or atomic supported property edits.</text>
+<rect x="28" y="58" width="1144" height="43" rx="8" fill="#FFFFFF"/><text class="cmd4" x="48" y="86" fill="#372A22" textLength="230" lengthAdjust="spacingAndGlyphs">Call a frame-count tool</text><text x="32" y="124" fill="#372A22" font-weight="600">Recorded adapter result</text>
+    <text class="row4_0" x="30" y="153" fill="#54483C" xml:space="preserve">Capture length: 288 frames</text>
     <text class="transition4" opacity="0" x="30" y="227" fill="#54483C">Starting a new conversation…</text>
   </g>
   <g class="task task5" opacity="0" aria-hidden="true">
-<rect x="28" y="58" width="1144" height="43" rx="8" fill="#FFFFFF"/><text class="cmd5" x="48" y="86" fill="#372A22" textLength="330" lengthAdjust="spacingAndGlyphs">Check the node property signature</text><text x="32" y="124" fill="#372A22" font-weight="600">Recorded adapter result</text>
-    <text class="row5_0" x="30" y="153" fill="#54483C" xml:space="preserve">get_node_properties(node_uuid:string) [RO]</text>
-    <text class="row5_1" x="30" y="177" fill="#54483C" xml:space="preserve">Inspect local transforms and components of a node.</text>
+<rect x="28" y="58" width="1144" height="43" rx="8" fill="#FFFFFF"/><text class="cmd5" x="48" y="86" fill="#372A22" textLength="250" lengthAdjust="spacingAndGlyphs">Execute a dependent batch</text><text x="32" y="124" fill="#372A22" font-weight="600">Recorded adapter result</text>
+    <text class="row5_0" x="30" y="153" fill="#54483C" xml:space="preserve">Capture length: 288 frames</text>
+    <text class="row5_1" x="30" y="177" fill="#54483C" xml:space="preserve">Estimated storage: 36,864 KiB</text>
     <text class="transition5" opacity="0" x="30" y="227" fill="#54483C">Starting a new conversation…</text>
   </g>
 </g>
