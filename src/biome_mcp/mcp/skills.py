@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from fastmcp import FastMCP, Skill
+from fastmcp import Context, FastMCP, Skill
 from fastmcp.skills.provider import SkillCatalogProvider
 
 BATCH_GUIDE = """\
@@ -48,12 +49,11 @@ def register_skills(
     batch: BatchSkill = DEFAULT_BATCH_SKILL,
     catalog_text: str = "",
     namespace_help: dict[str, str] | None = None,
+    namespace_provider: Callable[[Context], Awaitable[dict[str, str]]] | None = None,
 ) -> None:
-    """Register MCP Prompts and Resources on a server."""
+    """Serve batch instructions and either static or request-scoped namespace guides."""
     skill = Skill(name=batch.name, description=batch.description, instructions=batch.instructions)
     server.add_provider(SkillCatalogProvider([skill]))
-
-    _ns_help = namespace_help or {}
 
     @server.prompt(
         name="batch_guide",
@@ -75,10 +75,13 @@ def register_skills(
         name="namespace_guide",
         description="Per-namespace tool help",
     )
-    async def namespace_guide(namespace: str = "") -> str:
-        help_text = _ns_help.get(namespace, "")
+    async def namespace_guide(ctx: Context, namespace: str = "") -> str:
+        groups = namespace_help or {}
+        if namespace_provider is not None:
+            groups = await namespace_provider(ctx)
+        help_text = groups.get(namespace, "")
         if not help_text:
-            avail = ", ".join(sorted(_ns_help)) or "none"
+            avail = ", ".join(sorted(groups)) or "none"
             help_text = f"Namespace '{namespace}' not found. Available: {avail}"
         return help_text
 
@@ -88,5 +91,9 @@ def register_skills(
         description="Compact tool catalog grouped by namespace",
         mime_type="text/plain",
     )
-    async def catalog_resource() -> str:
-        return catalog_text or "(empty catalog)"
+    async def catalog_resource(ctx: Context) -> str:
+        if namespace_provider is None:
+            return catalog_text or "(empty catalog)"
+        groups = await namespace_provider(ctx)
+        sections = (f"{name}\n{groups[name]}" for name in sorted(groups))
+        return "\n\n".join(sections) or "(empty catalog)"

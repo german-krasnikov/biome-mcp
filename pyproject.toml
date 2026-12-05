@@ -6,8 +6,9 @@ requires-python = ">=3.11"
 dependencies = ["fastmcp==4.2.6"]
 
 [project.optional-dependencies]
+code-mode = ["fastmcp[code-mode]"]
 dev = [
-    "fastmcp[code-mode]==4.2.6",
+    "biome-mcp[code-mode]",
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
     "ruff>=0.8",

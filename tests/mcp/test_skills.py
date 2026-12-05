@@ -29,3 +29,21 @@ async def test_batch_guide_is_available_without_skills_extension():
         assert result.messages[0].content.text == "scene.inspect: Inspect hierarchy"
         missing = await client.get_prompt("namespace_guide", {"namespace": "unknown"})
         assert "Available: scene" in missing.messages[0].content.text
+
+
+@pytest.mark.asyncio
+async def test_catalog_and_namespace_use_current_request_guides():
+    server = FastMCP("request guides")
+    visible = {"Scene": "inspect scene"}
+
+    async def current(ctx):
+        assert ctx.fastmcp is server
+        return dict(visible)
+
+    register_skills(server, namespace_provider=current)
+    async with Client(server, mode="legacy") as client:
+        assert (await client.read_resource("biome://catalog"))[0].text == "Scene\ninspect scene"
+        visible.clear()
+        missing = await client.get_prompt("namespace_guide", {"namespace": "Scene"})
+        assert missing.messages[0].content.text.endswith("Available: none")
+        assert (await client.read_resource("biome://catalog"))[0].text == "(empty catalog)"

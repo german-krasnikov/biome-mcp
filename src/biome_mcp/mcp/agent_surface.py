@@ -136,6 +136,11 @@ class AgentMCP(CompactMCP):
             self._listing.reset(token)
         return await self._agent_catalog.list_tools(tools)
 
+    async def visible_engine_tools(self, ctx: Context) -> Sequence[Tool]:
+        """Return the engine tools the current MCP caller can discover."""
+        tools = await self._agent_catalog.get_tool_catalog(ctx)
+        return [tool for tool in tools if tool.name in self.catalog]
+
     def discover(
         self,
         query: str = "",
@@ -350,7 +355,7 @@ class AgentMCP(CompactMCP):
             ctx: Context, query: str = "", category: str = "", offset: int = 0, limit: int = 20
         ) -> ToolResult:
             """Search engine tools by words or category. Rows give name, effect and category."""
-            visible = await self._agent_catalog.get_tool_catalog(ctx)
+            visible = await self.visible_engine_tools(ctx)
             visible_tools = {entry.name for entry in visible}
             listing = self.discover(query, category, offset, limit, visible_tools=visible_tools)
             return _text(listing)
@@ -362,7 +367,7 @@ class AgentMCP(CompactMCP):
                 raise ToolError(f"Unknown tool {tool}")
             if full:
                 return _text(json_line(await self._agent_catalog.descriptor(tool, ctx)))
-            visible = await self._agent_catalog.get_tool_catalog(ctx)
+            visible = await self.visible_engine_tools(ctx)
             if not any(entry.name == tool for entry in visible):
                 raise ToolError(f"Unknown tool {tool}")
             return _text(self.help_text(tool))
