@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 
 from biome_mcp.errors import BiomeError
 
+from .handlers import _exit_code_for_result
+
 if TYPE_CHECKING:
     from biome_mcp.cli.app import ToolProvider
 
@@ -20,6 +22,7 @@ def _err(msg: str) -> None:
 
 
 def make_batch_handler(provider: ToolProvider, *, prog: str = "batch") -> _Handler:
+    """Run each command once in input order and return the first nonzero exit code."""
     def handler(argv: list[str]) -> int:
         from biome_mcp.batch.parser import parse_batch
         from biome_mcp.cli.generic import exit_code_for
@@ -46,7 +49,7 @@ def make_batch_handler(provider: ToolProvider, *, prog: str = "batch") -> _Handl
             _err(f"error: {prog}: {exc.message}")
             return exit_code_for(exc)
 
-        any_error = False
+        exit_code = 0
         multi = len(doc.commands) > 1
         for cmd in doc.commands:
             cmd_args = {a.key: a.value for a in cmd.args}
@@ -54,13 +57,15 @@ def make_batch_handler(provider: ToolProvider, *, prog: str = "batch") -> _Handl
                 result = provider.call_tool_sync(cmd.name, cmd_args)
                 prefix = f"{cmd.name}: " if multi else ""
                 print(f"{prefix}{result.text}")
+                step_code = _exit_code_for_result(result)
             except BiomeError as exc:
                 _err(
                     f"error: {prog}[{cmd.ordinal}]: "
                     f"{cmd.name}: {exc.message}"
                 )
-                any_error = True
+                step_code = 1
+            exit_code = exit_code or step_code
 
-        return 1 if any_error else 0
+        return exit_code
 
     return handler

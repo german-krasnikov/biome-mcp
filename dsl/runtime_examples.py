@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, Mock, patch
 from biome_mcp.circuit_breaker import CircuitBreaker
 from biome_mcp.cli.follow import follow_loop
 from biome_mcp.cli.follow_policy import FollowPolicy, _default_is_done
-from biome_mcp.models.result import CommandResult
+from biome_mcp.models.result import CommandResult, CommandStatus
 from biome_mcp.transport.persistent import TcpSession, get_active_session
 
 
@@ -36,6 +36,12 @@ async def follow(
             raise KeyboardInterrupt
         if value == "FAILED":
             return CommandResult.error("E_POLL", "poll failed")
+        if value == "TIMED_OUT":
+            return CommandResult.timed_out("poll timed out")
+        if value == "CANCELLED":
+            return CommandResult.cancelled("poll cancelled")
+        if value == "UNKNOWN":
+            return CommandResult(CommandStatus.UNKNOWN, "delivery unknown")
         return CommandResult.ok(value)
 
     output = StringIO()

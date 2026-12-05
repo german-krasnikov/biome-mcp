@@ -26,6 +26,12 @@ def test_F4_bad_string():
     with pytest.raises(ValueError):
         parse_interval("bad")
 
+@pytest.mark.parametrize("value", ["nans", "infs", "-1m"])
+def test_invalid_follow_intervals_are_rejected(value):
+    with pytest.raises(ValueError, match="finite and nonnegative"):
+        parse_interval(value)
+
+
 def test_F5_empty():
     with pytest.raises(ValueError):
         parse_interval("")

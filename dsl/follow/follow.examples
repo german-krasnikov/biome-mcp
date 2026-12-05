@@ -1,4 +1,4 @@
-# Follow loop. Each input supplies poll results and optional policy settings.
+# Follow loop for read-only queries. Each input supplies poll results and policy settings.
 
 EXAMPLE done on first poll exits 0
   GIVEN {"results": ["{\"status\":\"done\"}"]}
@@ -35,3 +35,20 @@ EXAMPLE interval clamped to bounds
 EXAMPLE custom is_done overrides default
   GIVEN {"results": ["DONE"], "done_text": "DONE"}
   EXPECT {"exit": 0, "complete": true}
+
+
+EXAMPLE poll limit includes failed reads
+  GIVEN {"results": ["FAILED", "FAILED"], "max_polls": 2, "max_retries": 3}
+  EXPECT {"poll": 2, "exit": 1, "error": true}
+
+EXAMPLE timeout stops without replay
+  GIVEN {"results": ["TIMED_OUT"], "max_retries": 3}
+  EXPECT {"poll": 1, "exit": 5, "status": "timed_out"}
+
+EXAMPLE cancellation stops without replay
+  GIVEN {"results": ["CANCELLED"], "max_retries": 3}
+  EXPECT {"poll": 1, "exit": 130, "status": "cancelled"}
+
+EXAMPLE unknown delivery stops without replay
+  GIVEN {"results": ["UNKNOWN"], "max_retries": 3}
+  EXPECT {"poll": 1, "exit": 1, "status": "unknown"}

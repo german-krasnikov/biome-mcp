@@ -8,11 +8,13 @@ from contextlib import redirect_stderr, redirect_stdout
 from typing import Any
 from unittest.mock import patch
 
+import pytest
+
 from biome_mcp.cli.app import BiomeCLI
 from biome_mcp.cli.follow import follow_loop
 from biome_mcp.cli.follow_policy import FollowPolicy
 from biome_mcp.errors import BiomeError, ErrorCode
-from biome_mcp.models.result import CommandResult
+from biome_mcp.models.result import CommandResult, CommandStatus
 
 
 class FakeToolProvider:
@@ -23,7 +25,7 @@ class FakeToolProvider:
         return []
 
     def get_tool(self, name: str):
-        return None
+        return {"name": name, "description": "", "input_schema": {}, "effect": "read"}
 
     def call_tool_sync(self, name: str, args: dict) -> CommandResult:
         raise BiomeError(ErrorCode.COMMAND_NOT_FOUND, f"tool '{name}' not found")
@@ -131,7 +133,7 @@ async def test_G4_interval_bounds_clamp():
 
 
 async def test_G5_poll_timeout():
-    policy = FollowPolicy(poll_timeout=0.001)  # max_retries=0 by default
+    policy = FollowPolicy(poll_timeout=0.001, max_retries=2)
 
     async def slow_call(name, args):
         await asyncio.sleep(10.0)
@@ -139,7 +141,7 @@ async def test_G5_poll_timeout():
 
     buf = io.StringIO()
     code = await follow_loop(slow_call, "tool", {}, interval=0.0, policy=policy, out=buf)
-    assert code == 1
+    assert code == 5
     lines = _lines(buf)
     assert len(lines) == 1
     assert lines[0].get("error") is True
@@ -178,3 +180,58 @@ def test_G7_explicit_policy_same_as_default():
     l1 = _lines(io.StringIO(out1))
     l2 = _lines(io.StringIO(out2))
     assert l1[0].get("complete") == l2[0].get("complete") is True
+
+
+@pytest.mark.parametrize(
+    ("result", "expected"),
+    [
+        (CommandResult.cancelled("cancelled"), 130),
+        (CommandResult.timed_out("server timed out"), 5),
+        (CommandResult(CommandStatus.INVALID_ARGS, "invalid"), 3),
+        (CommandResult(CommandStatus.UNKNOWN, "delivery unknown"), 1),
+        (CommandResult.error(ErrorCode.CONNECTION_LOST, "delivery unknown"), 6),
+        (CommandResult.error(ErrorCode.TIMEOUT, "server timed out"), 5),
+        (CommandResult.error(ErrorCode.CANCELLED, "cancelled"), 130),
+        (CommandResult.error(ErrorCode.PERMISSION_DENIED, "denied"), 4),
+        (CommandResult(CommandStatus.PENDING_INPUT, "task=42 continue answer=yes"), 1),
+    ],
+)
+async def test_follow_stops_at_nonretryable_outcome(result, expected):
+    provider = FakeAsyncProvider([result, CommandResult.ok('{"status":"done"}')])
+    buf = io.StringIO()
+
+    code = await follow_loop(
+        provider.call_tool_async, "tool", {}, interval=0.0, out=buf,
+        max_polls=5, policy=FollowPolicy(max_retries=4, is_done=lambda _: True),
+    )
+
+    assert code == expected
+    assert len(_lines(buf)) == 1
+    line, = _lines(buf)
+    assert line["status"] == result.status
+    assert line["text"] == result.text
+    assert "retry" not in line
+    assert "complete" not in line
+
+
+async def test_follow_bounds_failed_attempts_and_reports_last_failure():
+    provider = FakeAsyncProvider(
+        [
+            CommandResult.error("E", "temporary failure"),
+            CommandResult.error("E", "failed again"),
+            CommandResult.ok('{"status":"done"}'),
+        ]
+    )
+    buf = io.StringIO()
+
+    code = await follow_loop(
+        provider.call_tool_async, "tool", {}, interval=0.0, out=buf,
+        max_polls=2, policy=FollowPolicy(max_retries=4),
+    )
+
+    assert code == 1
+    first, last = _lines(buf)
+    assert first["retry"] == 1
+    assert last["text"] == "failed again"
+    assert "retry" not in last
+    assert "complete" not in last
