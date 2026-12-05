@@ -1,5 +1,15 @@
 # Five terminal tasks
 
+## Watch the recorded tasks
+
+![Animated terminal showing five commands and their recorded output.](assets/readme-cli.svg)
+
+The copyable commands and output are listed under each task below.
+
+![Illustrative Claude Desktop-style replay of the same five recorded terminal results.](assets/readme-mcp.svg)
+
+The Claude Desktop-style reel replays recorded terminal results. It does not show a live Claude conversation or MCP session.
+
 See how a consumer uses the shared CLI for discovery, signatures, effect labels, and installed skills.
 
 The first three tasks use the **Cocos MCP CLI**, a consumer of the library, because this repository does not ship a standalone CLI. They were recorded on Cocos MCP revision `d8296de` with its locked dependencies. The commands read local discovery data and do not open Creator, query a scene, or execute a tool.
@@ -11,16 +21,6 @@ Use Git, Python 3.11 or later and [uv](https://docs.astral.sh/uv/). Run the firs
 <pre><code>git clone https://github.com/german-krasnikov/biome-cocos-mcp.git
 cd biome-cocos-mcp</code></pre>
 </details>
-
-## Watch the recorded tasks
-
-![Animated terminal showing five commands and their recorded output.](assets/readme-cli.svg)
-
-The copyable commands and output are listed under each task below.
-
-![Illustrative Claude Desktop-style replay of the same five recorded terminal results.](assets/readme-mcp.svg)
-
-The Claude Desktop-style reel replays recorded terminal results. It does not show a live Claude conversation or MCP session.
 
 ## 1. Find the asset lookup tool
 

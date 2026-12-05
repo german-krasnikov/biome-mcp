@@ -4,6 +4,25 @@
 
 A Python framework for developers building local Model Context Protocol (MCP) servers and command-line tools. Use it to expose typed tools, validate calls, return compact results, and run related commands in batches. Each application supplies its own tools and connection to the browser or editor.
 
+## Terminal demo
+
+![Animated terminal showing the commands and recorded output for five tasks.](docs/assets/readme-cli.svg)
+
+The reel shows five recorded tasks. [Read the copyable commands and results](docs/cli-gallery.md).
+
+## Claude Desktop-style replay
+
+![Illustrative Claude Desktop-style replay of the same five recorded terminal results.](docs/assets/readme-mcp.svg)
+
+This is an illustrative replay of terminal results, not a recording of a Claude conversation or MCP calls.
+
+<details>
+<summary>How to reproduce the replay</summary>
+
+Run the gallery commands through an independently configured terminal connector, or run them in your terminal and paste the results into Claude.
+
+</details>
+
 ## First result from a terminal
 
 This library does not install a standalone CLI. [Cocos MCP](https://github.com/german-krasnikov/biome-cocos-mcp) uses Biome's shared CLI code to publish its own commands. With Git, Python 3.11 or later and [uv](https://docs.astral.sh/uv/), try describing a tool from that adapter's checkout.
@@ -28,25 +47,6 @@ uv run --project server --locked --no-dev cocos-mcp describe get_scene_tree
 get_scene_tree(depth:int=3, format:string="json", root_id:string="", max_nodes:int=1000, include_ids:bool=false) [RO]
 Inspect the active scene hierarchy.
 ```
-
-### Terminal demo
-
-![Animated terminal showing the commands and recorded output for five tasks.](docs/assets/readme-cli.svg)
-
-The reel shows five recorded tasks. [Read the copyable commands and results](docs/cli-gallery.md).
-
-### Claude Desktop-style replay
-
-![Illustrative Claude Desktop-style replay of the same five recorded terminal results.](docs/assets/readme-mcp.svg)
-
-This is an illustrative replay of terminal results, not a recording of a Claude conversation or MCP calls.
-
-<details>
-<summary>How to reproduce the replay</summary>
-
-Run the gallery commands through an independently configured terminal connector, or run them in your terminal and paste the results into Claude.
-
-</details>
 
 This reads the adapter's local catalog. It does not open Cocos Creator or inspect a live scene.
 
