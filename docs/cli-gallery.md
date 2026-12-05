@@ -6,10 +6,21 @@ The first three tasks use the **Cocos MCP CLI**, a consumer of the library, beca
 
 Use Git, Python 3.11 or later and [uv](https://docs.astral.sh/uv/). Run the first three commands from the adapter checkout.
 
-```sh
-git clone https://github.com/german-krasnikov/biome-cocos-mcp.git
-cd biome-cocos-mcp
-```
+<details>
+<summary>Prepare the example environment</summary>
+<pre><code>git clone https://github.com/german-krasnikov/biome-cocos-mcp.git
+cd biome-cocos-mcp</code></pre>
+</details>
+
+## Watch the recorded tasks
+
+![Animated terminal showing five commands and their recorded output.](assets/readme-cli.svg)
+
+The copyable commands and output are listed under each task below.
+
+![Illustrative Claude Desktop-style replay of the same five recorded terminal results.](assets/readme-mcp.svg)
+
+The Claude Desktop-style reel replays recorded terminal results. It does not show a live Claude conversation or MCP session.
 
 ## 1. Find the asset lookup tool
 

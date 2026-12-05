@@ -29,21 +29,22 @@ get_scene_tree(depth:int=3, format:string="json", root_id:string="", max_nodes:i
 Inspect the active scene hierarchy.
 ```
 
+### Terminal demo
+
+![Animated terminal showing the commands and recorded output for five tasks.](docs/assets/readme-cli.svg)
+
+The reel shows five recorded tasks. [Read the copyable commands and results](docs/cli-gallery.md).
+
+### Claude Desktop-style replay
+
+![Illustrative Claude Desktop-style replay of the same five recorded terminal results.](docs/assets/readme-mcp.svg)
+
+This is an illustrative replay of terminal results, not a recording of a Claude conversation or MCP calls.
+
 <details>
-<summary>Watch the looping terminal demo</summary>
+<summary>How to reproduce the replay</summary>
 
-![Looping terminal reel of five recorded CLI tasks. Static transcripts are linked below.](docs/assets/readme-cli.svg)
-
-</details>
-
-[See five recorded CLI tasks](docs/cli-gallery.md).
-
-<details>
-<summary>View the illustrative Claude Desktop-style demo</summary>
-
-This illustrative Claude Desktop-style view replays the same terminal results. It is not a recording of a Claude conversation or MCP calls. To reproduce it, run the gallery commands through an independently configured terminal connector, or run them in your terminal and paste the results into Claude.
-
-![Illustrative Claude Desktop-style reel of the five captured command results.](docs/assets/readme-mcp.svg)
+Run the gallery commands through an independently configured terminal connector, or run them in your terminal and paste the results into Claude.
 
 </details>
 
