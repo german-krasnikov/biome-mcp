@@ -99,7 +99,7 @@ def test_bad_event_preserves_known_usage_but_fails_attempt():
     malformed = ["stray output", "{}", '{"type":"item.completed","item":null}']
     complete = json.dumps({"type": "turn.completed", "usage": USAGE})
     result = score_trace([*malformed, complete], "{}", IDS, "read", 0)
-    assert result["usage"] == USAGE
+    assert result["usage"] == {**USAGE, "uncached_input_tokens": 30}
     assert not result["success"]
 
 

@@ -12,7 +12,8 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from tests.model_task_efficiency import host_version, run_stdio_host
-from tests.model_task_scoring import USAGE_FIELDS, parse_answer
+from tests.model_task_scoring import parse_answer
+from tests.model_task_usage import read_turn_usage
 
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 PREFIX = "Use only the engine MCP tools. Return only JSON with one key, value. "
@@ -29,7 +30,7 @@ def browser_response(tool, args, result):
 
 
 def evidence(lines, classify):
-    usage = None
+    turns = []
     actions = []
     calls = []
     other_actions = []
@@ -38,7 +39,7 @@ def evidence(lines, classify):
     for line in lines:
         event = json.loads(line)
         if event["type"] == "turn.completed":
-            usage = {k: event.get("usage", {}).get(k) for k in USAGE_FIELDS}
+            turns.append(event.get("usage"))
         if event["type"] not in {"item.started", "item.completed"}:
             continue
         item = event["item"]
@@ -72,7 +73,7 @@ def evidence(lines, classify):
             failed_operations.add(operation)
         if not failed and (action := classify(tool, args, result)):
             actions.append((action, rendered))
-    return usage, actions, calls, errors, pending, other_actions, retries
+    return read_turn_usage(turns), actions, calls, errors, pending, other_actions, retries
 
 
 def ordered(actions, steps):
@@ -141,7 +142,7 @@ async def task(args, name, prompt, expected, steps, classify, server_args, env, 
         "host_error": failure,
     }
     print(json.dumps(row), flush=True)
-    return success and usage is not None
+    return success
 
 
 async def browser(args):

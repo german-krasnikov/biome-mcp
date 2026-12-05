@@ -3,7 +3,9 @@
 import json
 import re
 
-USAGE_FIELDS = ("input_tokens", "output_tokens", "cached_input_tokens", "cache_write_input_tokens")
+from tests.model_task_usage import read_turn_usage
+from tests.model_task_usage import summarize as summarize
+
 READS = {"get_world_tree", "inspect_world_object"}
 DISCOVERY = {"discover_tools", "tool_help"}
 RENAME = "rename_world_object"
@@ -84,7 +86,7 @@ def parse_answer(answer):
 
 def score_trace(lines, answer, expected, task, returncode):
     """Use completed host events once. Cache reads are already part of input."""
-    usage = {}
+    turns = []
     calls = []
     pending = {}
     other_actions = []
@@ -92,7 +94,6 @@ def score_trace(lines, answer, expected, task, returncode):
     observed = False
     observed_ids = set()
     rename_sequence = 0
-    completed = 0
     allowed = READS | DISCOVERY | ({RENAME} if task == "edit" else set())
     for line in lines:
         try:
@@ -105,10 +106,7 @@ def score_trace(lines, answer, expected, task, returncode):
             other_actions.append("invalid_host_event")
             continue
         if kind == "turn.completed":
-            completed += 1
-            usage = event.get("usage")
-            if not isinstance(usage, dict):
-                usage = {}
+            turns.append(event.get("usage"))
         if kind not in {"item.started", "item.completed"}:
             continue
         item = event.get("item")
@@ -185,10 +183,9 @@ def score_trace(lines, answer, expected, task, returncode):
         observed = bool(expected["ids"]) and observed_ids == set(expected["ids"])
     else:
         correct = actual == expected
-    known_usage = completed == 1 and all(type(usage.get(k)) is int for k in USAGE_FIELDS[:2])
     return {
         "success": bool(
-            completed == 1
+            len(turns) == 1
             and returncode == 0
             and correct
             and observed
@@ -197,22 +194,9 @@ def score_trace(lines, answer, expected, task, returncode):
         ),
         "answer_correct": bool(correct),
         "verified_read": observed,
-        "usage": {key: usage.get(key) for key in USAGE_FIELDS} if known_usage else None,
+        "usage": read_turn_usage(turns),
         "engine_calls": calls + [tool for tool, _ in pending.values()],
         "tool_errors": tool_errors + len(pending),
         "other_actions": other_actions,
         "exit_code": returncode,
     }
-
-
-def summarize(runs):
-    wins = sum(r["success"] for r in runs)
-    complete = all(r["usage"] is not None for r in runs)
-    totals = {}
-    for key in USAGE_FIELDS:
-        values = [r["usage"].get(key) if r["usage"] else None for r in runs]
-        totals[key] = sum(values) if all(type(v) is int for v in values) else None
-    per_win = (
-        (totals["input_tokens"] + totals["output_tokens"]) / wins if wins and complete else None
-    )
-    return {"runs": len(runs), "successes": wins, "usage": totals, "tokens_per_success": per_win}
