@@ -2,7 +2,7 @@
 
 These requests exercise a small FastMCP tool and the shared batch executor from a local Python example. This library does not install a standalone executable.
 
-![Replay of natural-language requests and verification results from five Claude Code runs.](assets/readme-claude-code.svg)
+![Replay of natural-language requests and verification results from five Claude Code runs.](assets/claude-code-terminal.svg)
 
 Each short English request was sent to Claude Code 2.1.337. The outcomes summarize actual tool output. The visual replay is edited for clarity and pacing. The separate Desktop-style reel illustrates the same tasks without claiming a recorded Desktop session or native Desktop integration.
 
