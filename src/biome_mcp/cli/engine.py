@@ -39,13 +39,10 @@ def engine_cli(
         tree.add_argument(
             "--world", action="store_true", help="Read the 3D world instead of Scene2D"
         )
-    if "cursor" in catalog.get("get_node_children", {}).get("args", {}) or (
-        "children_only" in catalog.get("get_world_tree", {}).get("args", {})
-    ):
-        tree.add_argument("--children", action="store_true", help="Page direct children")
-        tree.add_argument("--cursor", default="", help="Continue a --children page")
+    tree.add_argument("--children", action="store_true", help="Page direct children")
+    tree.add_argument("--cursor", default="", help="Continue a --children page")
     tree.add_argument("--depth", type=int)
-    tree.add_argument("--root", default="")
+    tree.add_argument("--root")
     tree.add_argument(
         "--ids",
         action=argparse.BooleanOptionalAction,
@@ -113,36 +110,52 @@ def engine_cli(
                 read_limit = options.limit if options.limit is not None else 50
                 if children and not world:
                     tool = "get_node_children"
-                    child_args = catalog.get(tool, {}).get("args", {})
-                    if "cursor" not in child_args:
+                    supported = await server.tool_arguments(tool)
+                    if "cursor" not in supported:
                         raise ValueError("This adapter does not support scene child pages")
-                    child_arg = "node_uuid" if "node_uuid" in child_args else "path"
+                    child_arg = next(
+                        (name for name in ("node_uuid", "path") if name in supported), None
+                    )
+                    if child_arg is None and options.root is not None:
+                        raise ValueError(f"--root is not supported by {tool}")
                     if child_arg == "node_uuid" and not options.root:
                         raise ValueError("Use --root with a node UUID to page its children")
-                    args = {
-                        child_arg: options.root or "/",
-                        "page_size": read_limit,
-                        "cursor": cursor,
-                    }
+                    args = {"cursor": cursor}
+                    if child_arg is not None:
+                        args[child_arg] = options.root or "/"
+                    if "page_size" in supported:
+                        args["page_size"] = read_limit
+                    if options.ids is not None:
+                        flag = "--ids" if options.ids else "--no-ids"
+                        if "include_ids" not in supported:
+                            raise ValueError(f"{flag} is not supported by {tool}")
+                        args["include_ids"] = options.ids
                 else:
                     tool = "get_world_tree" if world else "get_scene_tree"
-                    args = {
-                        "root_id": options.root,
-                        "format": "summary"
-                        if options.summary
-                        else "json"
-                        if options.json
-                        else "text",
-                    }
-                    if options.limit is not None or not options.json or children:
+                    supported = await server.tool_arguments(tool)
+                    args = {}
+                    for flag, name, value in (
+                        ("--root", "root_id", options.root),
+                        ("--depth", "depth", options.depth),
+                        ("--ids" if options.ids else "--no-ids", "include_ids", options.ids),
+                        ("--summary", "format", "summary" if options.summary else None),
+                        ("--children", "children_only", True if children else None),
+                        ("--cursor", "cursor", cursor or None),
+                    ):
+                        if value is not None:
+                            if name not in supported:
+                                raise ValueError(f"{flag} is not supported by {tool}")
+                            args[name] = value
+                    if "root_id" in supported:
+                        args.setdefault("root_id", "")
+                    if "format" in supported:
+                        args.setdefault("format", "json" if options.json else "text")
+                    if "max_nodes" in supported and (
+                        options.limit is not None or not options.json or children
+                    ):
                         args["max_nodes"] = read_limit
-                    if children:
-                        args["children_only"] = True
-                        args["cursor"] = cursor
-                    if options.ids is not None:
-                        args["include_ids"] = options.ids
-                    if options.depth is not None:
-                        args["depth"] = options.depth
+                    if children and "cursor" in supported:
+                        args.setdefault("cursor", "")
             else:
                 tool = options.tool
                 args = json.loads(sys.stdin.read() if options.args == "-" else options.args)

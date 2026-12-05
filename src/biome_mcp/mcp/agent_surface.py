@@ -65,6 +65,18 @@ def _tree_status(limits: dict, tool: str = "", child_arg: str = "") -> str:
     return status
 
 
+def _add_tree_defaults(
+    arguments: dict, supported: dict[str, Any], limit: int, *, projected: bool = False
+) -> None:
+    if not projected:
+        if "format" in supported:
+            arguments.setdefault("format", "text")
+        if "max_nodes" in supported:
+            arguments.setdefault("max_nodes", limit)
+    if arguments.get("format") == "text" and "include_ids" in supported:
+        arguments.setdefault("include_ids", True)
+
+
 def compact_text(value: Any, limit: int) -> str:
     """Common row keys appear once. String leaves retain their line boundaries."""
     if isinstance(value, dict):
@@ -125,13 +137,21 @@ class AgentMCP(CompactMCP):
         return await self._agent_catalog.list_tools(tools)
 
     def discover(
-        self, query: str = "", category: str = "", offset: int = 0, limit: int = 20
+        self,
+        query: str = "",
+        category: str = "",
+        offset: int = 0,
+        limit: int = 20,
+        *,
+        visible_tools: set[str] | None = None,
     ) -> str:
         if offset < 0 or not 1 <= limit <= 100:
             raise ToolError("Use offset >= 0 and limit 1..100")
         words = query.casefold().split()
         results = []
         for name, spec in sorted(self.catalog.items()):
+            if visible_tools is not None and name not in visible_tools:
+                continue
             if category and spec["category"].casefold() != category.casefold():
                 continue
             haystack = f"{name} {spec['summary']} {spec['category']}".casefold()
@@ -151,6 +171,11 @@ class AgentMCP(CompactMCP):
             default = f"={json_line(value['default'])}" if "default" in value else ""
             args.append(f"{key}:{value['type']}{default}")
         return f"{tool}({', '.join(args)}) [{spec['effect']}]\n{spec['summary']}"
+
+    async def tool_arguments(self, name: str) -> dict[str, Any]:
+        """Get the arguments exposed by the currently registered tool."""
+        tool = await self.get_tool(name)
+        return tool.parameters.get("properties", {}) if tool is not None else {}
 
     async def invoke(
         self,
@@ -174,14 +199,12 @@ class AgentMCP(CompactMCP):
         if not 1 <= limit <= 1000:
             raise ToolError("limit must be 1..1000")
         arguments = dict(args)
+        tree_args = await self.tool_arguments(tool) if tool in _TREE_TOOLS else {}
         if tool in _TREE_TOOLS and output == "text":
-            if not fields:
-                arguments.setdefault("format", "text")
-                arguments.setdefault("max_nodes", limit)
-            if arguments.get("format") == "text" and "include_ids" in spec["args"]:
-                arguments.setdefault("include_ids", True)
-        child_list = tool == "get_node_children" and "cursor" in spec["args"]
-        if child_list and output == "text":
+            _add_tree_defaults(arguments, tree_args, limit, projected=bool(fields))
+        child_args = await self.tool_arguments(tool) if tool == "get_node_children" else {}
+        child_list = "cursor" in child_args
+        if child_list and output == "text" and "page_size" in child_args:
             arguments.setdefault("page_size", min(limit, 200))
         if (
             tool == "execute_batch"
@@ -189,21 +212,25 @@ class AgentMCP(CompactMCP):
             and isinstance(arguments.get("commands"), list)
         ):
             commands = []
+            tree_capabilities: dict[str, dict[str, Any]] = {}
             for entry in arguments["commands"]:
-                if (
-                    isinstance(entry, dict)
-                    and entry.get("cmd") in _TREE_TOOLS
-                    and isinstance(entry.get("args", {}), dict)
-                ):
-                    entry = {
-                        **entry,
-                        "args": {
-                            "format": "text",
-                            "max_nodes": limit,
-                            "include_ids": True,
-                            **entry.get("args", {}),
-                        },
-                    }
+                if isinstance(entry, dict):
+                    name = entry.get("cmd")
+                    step_args = entry.get("args", {})
+                    if (
+                        isinstance(name, str)
+                        and name in _TREE_TOOLS
+                        and isinstance(step_args, dict)
+                    ):
+                        if name not in tree_capabilities:
+                            tree_capabilities[name] = await self.tool_arguments(name)
+                        step_args = dict(step_args)
+                        supported = tree_capabilities[name]
+                        _add_tree_defaults(step_args, supported, limit)
+                        if "include_ids" in supported:
+                            step_args.setdefault("include_ids", True)
+                        if step_args or "args" in entry:
+                            entry = {**entry, "args": step_args}
                 commands.append(entry)
             arguments["commands"] = commands
         result = await self.call_tool(tool, arguments)
@@ -241,13 +268,13 @@ class AgentMCP(CompactMCP):
         fingerprint_data = data
         prefix = ""
         if output == "text" and limits:
-            child_args = self.catalog.get("get_node_children", {}).get("args", {})
-            child_arg = (
-                "node_uuid"
-                if "node_uuid" in child_args
-                else "path"
-                if "path" in child_args
-                else ""
+            child_args = await self.tool_arguments("get_node_children")
+            child_arg = next(
+                (
+                    name for name in ("node_uuid", "path")
+                    if name in child_args and {"cursor", "page_size"} <= child_args.keys()
+                ),
+                "",
             )
             prefix = _tree_status(limits, tool, child_arg) + "\n"
             data = {key: value for key, value in data.items() if key != "tree_limits"}
@@ -258,7 +285,11 @@ class AgentMCP(CompactMCP):
         if child_list and output == "text":
             child_rows = fingerprint_data.get("nodes", [])
             render_limit = max(limit, len(child_rows))
-        elif tool in _TREE_TOOLS and isinstance(data.get("objects"), list):
+        elif (
+            tool in _TREE_TOOLS
+            and isinstance(data, dict)
+            and isinstance(data.get("objects"), list)
+        ):
             render_limit = max(limit, len(data["objects"]))
         if output == "json":
             rendered = json_line(data)
@@ -315,19 +346,25 @@ class AgentMCP(CompactMCP):
         edit = ToolAnnotations(readOnlyHint=False, destructiveHint=True)
 
         @self.tool(annotations=read, output_schema=None)
-        def discover_tools(
-            query: str = "", category: str = "", offset: int = 0, limit: int = 20
+        async def discover_tools(
+            ctx: Context, query: str = "", category: str = "", offset: int = 0, limit: int = 20
         ) -> ToolResult:
             """Search engine tools by words or category. Rows give name, effect and category."""
-            return _text(self.discover(query, category, offset, limit))
+            visible = await self._agent_catalog.get_tool_catalog(ctx)
+            visible_tools = {entry.name for entry in visible}
+            listing = self.discover(query, category, offset, limit, visible_tools=visible_tools)
+            return _text(listing)
 
         @self.tool(annotations=read, output_schema=None)
         async def tool_help(tool: str, ctx: Context, full: bool = False) -> ToolResult:
             """Show one engine tool's signature, or its full MCP descriptor as JSON."""
+            if tool not in self.catalog:
+                raise ToolError(f"Unknown tool {tool}")
             if full:
-                if tool not in self.catalog:
-                    raise ToolError(f"Unknown tool {tool}")
                 return _text(json_line(await self._agent_catalog.descriptor(tool, ctx)))
+            visible = await self._agent_catalog.get_tool_catalog(ctx)
+            if not any(entry.name == tool for entry in visible):
+                raise ToolError(f"Unknown tool {tool}")
             return _text(self.help_text(tool))
 
         @self.tool(annotations=read, output_schema=None)

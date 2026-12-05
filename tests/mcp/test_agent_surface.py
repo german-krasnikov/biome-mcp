@@ -131,8 +131,8 @@ async def test_explicit_full_stage_child_list_does_not_skip_rows(live):
     server.catalog["get_node_children"] = {"effect": "RO", "args": {"cursor": {"default": ""}}}
 
     @server.tool()
-    def get_node_children(page_size: int = -1) -> ToolResult:
-        assert page_size == -1
+    def get_node_children(page_size: int = -1, cursor: str = "") -> ToolResult:
+        assert (page_size, cursor) == (-1, "")
         return ToolResult(
             content=[], structured_content={"nodes": [{"id": f"id-{i}"} for i in range(55)]}
         )
@@ -173,3 +173,149 @@ def test_cli_refuses_summary_only_child_pages(monkeypatch, capsys):
         monkeypatch.setattr(sys, "argv", ["game", "tree", *flag, "--children", "--summary"])
         assert engine_cli(lambda *_: None, lambda: bridge, catalog) == 1
         assert "--summary is unavailable for child pages" in capsys.readouterr().err
+
+
+@pytest.fixture
+def depth_only_server():
+    from pydantic import BaseModel, ConfigDict, StrictInt
+
+    from biome_mcp.mcp.compose import forbid_extra_properties
+
+    class Arguments(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        depth: StrictInt = 1
+
+    class BatchCommand(BaseModel):
+        cmd: str
+        args: Arguments
+
+    args = {"depth": {"type": "integer", "default": 1}}
+    catalog = {
+        "get_scene_tree": {"effect": "RO", "category": "SCENE", "summary": "Tree", "args": args},
+        "execute_batch": {
+            "effect": "RW", "category": "BATCH", "summary": "Batch", "args": {"commands": {}}
+        },
+    }
+    calls = []
+    server = AgentMCP(
+        "depth-only",
+        catalog=catalog,
+        compact=True,
+        reject_unknown_args=True,
+        schema_hooks=(forbid_extra_properties,),
+    )
+
+    @server.tool()
+    def get_scene_tree(depth: StrictInt = 1) -> dict:
+        calls.append(("tree", depth))
+        return {"depth": depth}
+
+    @server.tool()
+    def execute_batch(commands: list[BatchCommand]) -> dict:
+        calls.append(("batch", [entry.model_dump(exclude_unset=True) for entry in commands]))
+        return {"depth": commands[0].args.depth}
+
+    server.register_agent_tools()
+    return server, calls
+
+
+async def test_strict_depth_only_tree_uses_actual_capabilities(depth_only_server):
+    from fastmcp import Client
+
+    server, calls = depth_only_server
+    # Deliberately stale metadata. The registered schema is the source of callable arguments.
+    server.catalog["get_scene_tree"]["args"]["format"] = {"type": "string"}
+    async with Client(server) as client:
+        for output in ("json", "text"):
+            result = await client.call_tool(
+                "read_game_tool",
+                {"tool": "get_scene_tree", "args": {"depth": 3}, "output": output},
+            )
+            expected = '{"depth":3}' if output == "json" else "depth: 3"
+            assert result.content[0].text == expected
+
+        result = await client.call_tool(
+            "read_game_tool",
+            {"tool": "get_scene_tree", "args": {"depth": 3, "format": "text"}},
+            raise_on_error=False,
+        )
+        assert result.is_error
+        assert "unknown argument(s)" in result.content[0].text
+    assert calls == [("tree", 3), ("tree", 3)]
+
+
+async def test_strict_depth_only_tree_accepts_batch_without_extra_arguments(depth_only_server):
+    from fastmcp import Client
+
+    server, calls = depth_only_server
+    commands = [{"cmd": "get_scene_tree", "args": {"depth": 3}}]
+    async with Client(server) as client:
+        result = await client.call_tool("edit_game_tool", {
+            "tool": "execute_batch", "args": {"commands": commands}
+        })
+        assert result.content[0].text == "depth: 3"
+
+        commands[0]["args"]["max_nodes"] = 20
+        result = await client.call_tool("edit_game_tool", {
+            "tool": "execute_batch", "args": {"commands": commands}
+        }, raise_on_error=False)
+        assert result.is_error
+        assert "max_nodes" in result.content[0].text
+    assert calls == [("batch", [{"cmd": "get_scene_tree", "args": {"depth": 3}}])]
+
+
+@pytest.mark.parametrize("flag", [("--root", "/Root"), ("--summary",), ("--ids",)])
+def test_cli_depth_only_tree_uses_supported_arguments_and_rejects_explicit_flags(
+    depth_only_server, monkeypatch, capsys, flag
+):
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from biome_mcp.cli.engine import engine_cli
+
+    server, calls = depth_only_server
+    bridge = SimpleNamespace(disconnect=AsyncMock())
+    monkeypatch.setattr(sys, "argv", ["game", "tree", "--depth", "2"])
+    assert engine_cli(lambda *_: server, lambda: bridge, server.catalog) == 0
+    assert capsys.readouterr().out == "depth: 2\n"
+
+    monkeypatch.setattr(sys, "argv", ["game", "tree", *flag])
+    assert engine_cli(lambda *_: server, lambda: bridge, server.catalog) == 1
+    assert f"{flag[0]} is not supported" in capsys.readouterr().err
+    assert calls == [("tree", 2)]
+
+
+def test_cli_child_pages_use_registered_cursor_despite_stale_catalog(live, monkeypatch, capsys):
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from biome_mcp.cli.engine import engine_cli
+
+    server, _ = live
+    server.catalog["get_node_children"] = {"effect": "RO", "args": {}}
+    bridge = SimpleNamespace(disconnect=AsyncMock())
+    command = [
+        "game", "tree", "--children", "--root", "/Root", "--cursor", "first",
+        "--limit", "2", "--fields", "nodes", "--json", "--etag",
+    ]
+
+    monkeypatch.setattr(sys, "argv", command)
+    assert engine_cli(lambda *_: server, lambda: bridge, server.catalog) == 1
+    assert "does not support scene child pages" in capsys.readouterr().err
+
+    @server.tool()
+    def get_node_children(path: str, cursor: str, page_size: int) -> dict:
+        assert (path, cursor, page_size) == ("/Root", "first", 2)
+        return {"nodes": [{"id": "child"}], "next_cursor": "second", "truncated": True}
+
+    assert engine_cli(lambda *_: server, lambda: bridge, server.catalog) == 0
+    response = json.loads(capsys.readouterr().out)
+    assert response["result"] == {
+        "nodes": [{"id": "child"}], "next_cursor": "second", "truncated": True,
+    }
+
+    monkeypatch.setattr(sys, "argv", [*command, "--if-none-match", response["etag"]])
+    assert engine_cli(lambda *_: server, lambda: bridge, server.catalog) == 0
+    assert json.loads(capsys.readouterr().out) == {"not_modified": True, "etag": response["etag"]}

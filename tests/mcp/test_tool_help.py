@@ -165,9 +165,75 @@ async def test_full_tool_help_respects_authorization_and_list_filters():
     server.register_agent_tools()
 
     async with Client(server) as client:
+        listing = await client.call_tool("discover_tools", {})
+        assert listing.content[0].text == "No matches"
         for name in (*hidden, "outside_catalog", "tool_help"):
-            result = await client.call_tool(
-                "tool_help", {"tool": name, "full": True}, raise_on_error=False
+            for full in (False, True):
+                result = await client.call_tool(
+                    "tool_help", {"tool": name, "full": full}, raise_on_error=False
+                )
+                assert result.is_error, name
+                assert result.structured_content is None
+
+
+async def test_compact_catalog_respects_request_scopes_across_clients():
+    from fastmcp.server.auth import require_scopes
+    from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
+    from fastmcp.utilities.tests import asgi_server
+
+    calls = []
+    server = AgentMCP(
+        "scoped-engine",
+        catalog={
+            name: {"effect": "RO", "category": "SCENE", "summary": summary, "args": {}}
+            for name, summary in (
+                ("inspect_private", "Inspect private state"),
+                ("inspect_public", "Inspect public state"),
             )
-            assert result.is_error, name
-            assert result.structured_content is None
+        },
+        compact=True,
+        auth=StaticTokenVerifier(
+            {
+                "admin-token": {"client_id": "admin", "scopes": ["scene:private"]},
+                "guest-token": {"client_id": "guest", "scopes": []},
+            },
+        ),
+    )
+
+    @server.tool(auth=require_scopes("scene:private"))
+    def inspect_private() -> str:
+        calls.append("private")
+        return "private state"
+
+    @server.tool()
+    def inspect_public() -> str:
+        calls.append("public")
+        return "public state"
+
+    server.register_agent_tools()
+    async with asgi_server(server) as app:
+        # Warm the same server with a privileged request before checking the guest.
+        for authorized in (True, False, True):
+            token = "admin-token" if authorized else "guest-token"
+            async with app.client(auth=token) as client:
+                listing = await client.call_tool("discover_tools", {})
+                assert "inspect_public RO SCENE" in listing.content[0].text
+                assert ("inspect_private RO SCENE" in listing.content[0].text) is authorized
+                for full in (False, True):
+                    result = await client.call_tool(
+                        "tool_help",
+                        {"tool": "inspect_private", "full": full},
+                        raise_on_error=False,
+                    )
+                    assert result.is_error is not authorized
+                    if not authorized:
+                        assert "Inspect private state" not in result.content[0].text
+
+                result = await client.call_tool(
+                    "read_game_tool", {"tool": "inspect_private"}, raise_on_error=False
+                )
+                assert result.is_error is not authorized
+                public = await client.call_tool("read_game_tool", {"tool": "inspect_public"})
+                assert not public.is_error
+
+    assert calls == ["private", "public", "public", "private", "public"]
