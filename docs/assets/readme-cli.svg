@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="161" viewBox="0 0 1260 161" role="img" aria-labelledby="cli-title cli-desc">
+  <title id="cli-title">Cocos MCP CLI · offline scene tool description</title>
+  <desc id="cli-desc">Cocos MCP runs the shared Biome MCP CLI. The offline output shows the get_scene_tree signature and read-only marker. The README provides a copyable transcript.</desc>
+  <style>
+    .cmd { animation: type 3.075s steps(75, end) .35s both }
+    .result { animation: reveal .08s linear var(--reveal) both }
+    @keyframes type { from { clip-path: inset(0px 750px 0px 0px) } to { clip-path: inset(0px 0px 0px 0px) } }
+    @keyframes reveal { from { opacity: 0 } to { opacity: 1 } }
+    @media (prefers-reduced-motion: reduce) { .cmd, .result { animation: none } }
+  </style>
+  <rect x="1" y="1" width="1258" height="159" rx="14" fill="#141B28" stroke="#52617A" stroke-width="2"/>
+  <path d="M1 43H1259" stroke="#52617A"/>
+  <circle cx="29" cy="23" r="5" fill="#7DE4B3"/>
+  <text x="44" y="29" fill="#E8EFFA" font-family="system-ui, sans-serif" font-size="16" font-weight="600">Cocos MCP CLI · offline scene tool description</text>
+  <g font-family="Menlo, Consolas, monospace" font-size="16">
+    <text x="30" y="74" fill="#7DE4B3">$</text>
+    <text class="cmd" x="50" y="74" fill="#E8EFFA" textLength="750" lengthAdjust="spacingAndGlyphs" xml:space="preserve">uv run --project server --locked --no-dev cocos-mcp describe get_scene_tree</text>
+    <text class="result" style="--reveal:3.73s" x="30" y="106" fill="#C5D4EA" xml:space="preserve">get_scene_tree(depth:int=3, format:string=&quot;json&quot;, root_id:string=&quot;&quot;, max_nodes:int=1000, include_ids:bool=false) [RO]</text>
+    <text class="result" style="--reveal:3.89s" x="30" y="131" fill="#C5D4EA" xml:space="preserve">Inspect the active scene hierarchy.</text>
+  </g>
+</svg>

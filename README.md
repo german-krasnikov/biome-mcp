@@ -19,6 +19,8 @@ get_scene_tree(depth:int=3, format:string="json", root_id:string="", max_nodes:i
 Inspect the active scene hierarchy.
 ```
 
+![Cocos MCP runs the shared Biome MCP CLI. The offline output shows the get_scene_tree signature and read-only marker. The README provides a copyable transcript.](docs/assets/readme-cli.svg)
+
 This reads the adapter's local catalog. It does not open Cocos Creator or inspect a live scene.
 
 ## Try a tool in process
