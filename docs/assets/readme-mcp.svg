@@ -1,92 +1,129 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="239" viewBox="0 0 1200 239" role="img" aria-labelledby="reel-title reel-desc">
-<title id="reel-title">Illustrative Claude Desktop layout · captured CLI results</title>
-<desc id="reel-desc">Five captured results appear in an illustrative UI. This is not a Claude session. The gallery contains full static transcripts.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="970" height="266" viewBox="0 0 970 266" role="img" aria-labelledby="title description">
+<title id="title">Illustrative Claude Desktop conversation</title>
+<desc id="description">Illustrative desktop presentation of the same captured tasks, not a native integration.</desc>
 <style>
-    .task1 { animation: task1 20.810s steps(1,end) infinite }
-    @keyframes task1 { 0% { opacity:0 } 1.345507% { opacity:1 } 19.846228%,100% { opacity:0 } }
-    .cmd1 { animation: cmd1 20.810s linear infinite }
-    @keyframes cmd1 { 0% { clip-path:inset(0px 260px 0px 0px) } 1.345507% { clip-path:inset(0px 260px 0px 0px); animation-timing-function:steps(26,end) } 6.343104%,100% { clip-path:inset(0px) } }
-    .row1_0 { animation: row1_0 20.810s steps(1,end) infinite }
-    @keyframes row1_0 { 0% { opacity:0 } 7.592504% { opacity:1 } 19.846228%,100% { opacity:0 } }
-    .transition1 { animation: transition1 20.810s steps(1,end) infinite }
-    @keyframes transition1 { 0% { opacity:0 } 17.587698% { opacity:1 } 19.846228%,100% { opacity:0 } }
-    .task2 { animation: task2 20.810s steps(1,end) infinite }
-    @keyframes task2 { 0% { opacity:0 } 20.615089% { opacity:1 } 40.653532%,100% { opacity:0 } }
-    .cmd2 { animation: cmd2 20.810s linear infinite }
-    @keyframes cmd2 { 0% { clip-path:inset(0px 260px 0px 0px) } 20.615089% { clip-path:inset(0px 260px 0px 0px); animation-timing-function:steps(26,end) } 25.612686%,100% { clip-path:inset(0px) } }
-    .row2_0 { animation: row2_0 20.810s steps(1,end) infinite }
-    @keyframes row2_0 { 0% { opacity:0 } 26.862086% { opacity:1 } 40.653532%,100% { opacity:0 } }
-    .row2_1 { animation: row2_1 20.810s steps(1,end) infinite }
-    @keyframes row2_1 { 0% { opacity:0 } 27.630947% { opacity:1 } 40.653532%,100% { opacity:0 } }
-    .row2_2 { animation: row2_2 20.810s steps(1,end) infinite }
-    @keyframes row2_2 { 0% { opacity:0 } 28.399808% { opacity:1 } 40.653532%,100% { opacity:0 } }
-    .transition2 { animation: transition2 20.810s steps(1,end) infinite }
-    @keyframes transition2 { 0% { opacity:0 } 38.395002% { opacity:1 } 40.653532%,100% { opacity:0 } }
-    .task3 { animation: task3 20.810s steps(1,end) infinite }
-    @keyframes task3 { 0% { opacity:0 } 41.422393% { opacity:1 } 60.691975%,100% { opacity:0 } }
-    .cmd3 { animation: cmd3 20.810s linear infinite }
-    @keyframes cmd3 { 0% { clip-path:inset(0px 300px 0px 0px) } 41.422393% { clip-path:inset(0px 300px 0px 0px); animation-timing-function:steps(30,end) } 47.188852%,100% { clip-path:inset(0px) } }
-    .row3_0 { animation: row3_0 20.810s steps(1,end) infinite }
-    @keyframes row3_0 { 0% { opacity:0 } 48.438251% { opacity:1 } 60.691975%,100% { opacity:0 } }
-    .transition3 { animation: transition3 20.810s steps(1,end) infinite }
-    @keyframes transition3 { 0% { opacity:0 } 58.433445% { opacity:1 } 60.691975%,100% { opacity:0 } }
-    .task4 { animation: task4 20.810s steps(1,end) infinite }
-    @keyframes task4 { 0% { opacity:0 } 61.460836% { opacity:1 } 79.384911%,100% { opacity:0 } }
-    .cmd4 { animation: cmd4 20.810s linear infinite }
-    @keyframes cmd4 { 0% { clip-path:inset(0px 230px 0px 0px) } 61.460836% { clip-path:inset(0px 230px 0px 0px); animation-timing-function:steps(23,end) } 65.881788%,100% { clip-path:inset(0px) } }
-    .row4_0 { animation: row4_0 20.810s steps(1,end) infinite }
-    @keyframes row4_0 { 0% { opacity:0 } 67.131187% { opacity:1 } 79.384911%,100% { opacity:0 } }
-    .transition4 { animation: transition4 20.810s steps(1,end) infinite }
-    @keyframes transition4 { 0% { opacity:0 } 77.126382% { opacity:1 } 79.384911%,100% { opacity:0 } }
-    .task5 { animation: task5 20.810s steps(1,end) infinite }
-    @keyframes task5 { 0% { opacity:0 } 80.153772% { opacity:1 } 99.231139%,100% { opacity:0 } }
-    .cmd5 { animation: cmd5 20.810s linear infinite }
-    @keyframes cmd5 { 0% { clip-path:inset(0px 250px 0px 0px) } 80.153772% { clip-path:inset(0px 250px 0px 0px); animation-timing-function:steps(25,end) } 84.959154%,100% { clip-path:inset(0px) } }
-    .row5_0 { animation: row5_0 20.810s steps(1,end) infinite }
-    @keyframes row5_0 { 0% { opacity:0 } 86.208554% { opacity:1 } 99.231139%,100% { opacity:0 } }
-    .row5_1 { animation: row5_1 20.810s steps(1,end) infinite }
-    @keyframes row5_1 { 0% { opacity:0 } 86.977415% { opacity:1 } 99.231139%,100% { opacity:0 } }
-    .transition5 { animation: transition5 20.810s steps(1,end) infinite }
-    @keyframes transition5 { 0% { opacity:0 } 96.972609% { opacity:1 } 99.231139%,100% { opacity:0 } }
-.clean { opacity:0 }
-@media (prefers-reduced-motion: reduce) {
-  svg * { animation:none !important }
-  .task:not(.task1), .clearprompt1, .transition1 { opacity:0 }
-  .task1 { opacity:1 }
-}
+.task1 { animation: task1 25s steps(1,end) infinite }
+@keyframes task1 { 0% { opacity:0 } 0.3600% { opacity:1 } 19.5200%,100% { opacity:0 } }
+.activity1 { animation: activity1 25s steps(1,end) infinite }
+@keyframes activity1 { 0% { opacity:0 } 4.3600% { opacity:1 } 8.7600%,100% { opacity:0 } }
+.answer1 { animation: answer1 25s steps(1,end) infinite }
+@keyframes answer1 { 0% { opacity:0 } 8.7600% { opacity:1 } 19.5200%,100% { opacity:0 } }
+.task2 { animation: task2 25s steps(1,end) infinite }
+@keyframes task2 { 0% { opacity:0 } 20.3600% { opacity:1 } 39.5200%,100% { opacity:0 } }
+.activity2 { animation: activity2 25s steps(1,end) infinite }
+@keyframes activity2 { 0% { opacity:0 } 24.3600% { opacity:1 } 28.7600%,100% { opacity:0 } }
+.answer2 { animation: answer2 25s steps(1,end) infinite }
+@keyframes answer2 { 0% { opacity:0 } 28.7600% { opacity:1 } 39.5200%,100% { opacity:0 } }
+.task3 { animation: task3 25s steps(1,end) infinite }
+@keyframes task3 { 0% { opacity:0 } 40.3600% { opacity:1 } 59.5200%,100% { opacity:0 } }
+.activity3 { animation: activity3 25s steps(1,end) infinite }
+@keyframes activity3 { 0% { opacity:0 } 44.3600% { opacity:1 } 48.7600%,100% { opacity:0 } }
+.answer3 { animation: answer3 25s steps(1,end) infinite }
+@keyframes answer3 { 0% { opacity:0 } 48.7600% { opacity:1 } 59.5200%,100% { opacity:0 } }
+.task4 { animation: task4 25s steps(1,end) infinite }
+@keyframes task4 { 0% { opacity:0 } 60.3600% { opacity:1 } 79.5200%,100% { opacity:0 } }
+.activity4 { animation: activity4 25s steps(1,end) infinite }
+@keyframes activity4 { 0% { opacity:0 } 64.3600% { opacity:1 } 68.7600%,100% { opacity:0 } }
+.answer4 { animation: answer4 25s steps(1,end) infinite }
+@keyframes answer4 { 0% { opacity:0 } 68.7600% { opacity:1 } 79.5200%,100% { opacity:0 } }
+.task5 { animation: task5 25s steps(1,end) infinite }
+@keyframes task5 { 0% { opacity:0 } 80.3600% { opacity:1 } 99.5200%,100% { opacity:0 } }
+.activity5 { animation: activity5 25s steps(1,end) infinite }
+@keyframes activity5 { 0% { opacity:0 } 84.3600% { opacity:1 } 88.7600%,100% { opacity:0 } }
+.answer5 { animation: answer5 25s steps(1,end) infinite }
+@keyframes answer5 { 0% { opacity:0 } 88.7600% { opacity:1 } 99.5200%,100% { opacity:0 } }
+@media (prefers-reduced-motion: reduce) { svg * { animation:none !important } .task:not(.task1) { opacity:0 } .task1,.answer1 { opacity:1 } .activity1 { opacity:0 } }
 </style>
-<rect x="1" y="1" width="1198" height="237" rx="14" fill="#F5F2ED" stroke="#54483C"/>
-<path d="M1 43H1199" stroke="#54483C" stroke-opacity=".35"/>
-<circle cx="27" cy="23" r="5" fill="#B96F51"/>
-<text x="42" y="29" fill="#372A22" font-family="system-ui, sans-serif" font-size="16" font-weight="600">Illustrative Claude Desktop layout · captured CLI results</text>
-<g font-family="Menlo, Consolas, monospace" font-size="16">
-  <g class="task task1" aria-hidden="true">
-<rect x="28" y="58" width="1144" height="43" rx="8" fill="#FFFFFF"/><text class="cmd1" x="48" y="86" fill="#372A22" textLength="260" lengthAdjust="spacingAndGlyphs">Find the asset lookup tool</text><text x="32" y="124" fill="#372A22" font-weight="600">Recorded adapter result</text>
-    <text class="row1_0" x="30" y="153" fill="#54483C" xml:space="preserve">get_asset_info</text>
-    <text class="transition1" opacity="0" x="30" y="227" fill="#54483C">Starting a new conversation…</text>
-  </g>
-  <g class="task task2" opacity="0" aria-hidden="true">
-<rect x="28" y="58" width="1144" height="43" rx="8" fill="#FFFFFF"/><text class="cmd2" x="48" y="86" fill="#372A22" textLength="260" lengthAdjust="spacingAndGlyphs">Read the scene tool schema</text><text x="32" y="124" fill="#372A22" font-weight="600">Recorded adapter result</text>
-    <text class="row2_0" x="30" y="153" fill="#54483C" xml:space="preserve">get_scene_tree(depth:int=3, format:string=&quot;json&quot;, root_id:string=&quot;&quot;, max_nodes:int=1000, include_ids:bool=false)</text>
-    <text class="row2_1" x="30" y="177" fill="#54483C" xml:space="preserve">   [RO]</text>
-    <text class="row2_2" x="30" y="201" fill="#54483C" xml:space="preserve">Inspect the active scene hierarchy.</text>
-    <text class="transition2" opacity="0" x="30" y="227" fill="#54483C">Starting a new conversation…</text>
-  </g>
-  <g class="task task3" opacity="0" aria-hidden="true">
-<rect x="28" y="58" width="1144" height="43" rx="8" fill="#FFFFFF"/><text class="cmd3" x="48" y="86" fill="#372A22" textLength="300" lengthAdjust="spacingAndGlyphs">Find the installed batch skill</text><text x="32" y="124" fill="#372A22" font-weight="600">Recorded adapter result</text>
-    <text class="row3_0" x="30" y="153" fill="#54483C" xml:space="preserve">cocos-batch Inspect and edit a Cocos Creator scene using execute_batch.</text>
-    <text class="transition3" opacity="0" x="30" y="227" fill="#54483C">Starting a new conversation…</text>
-  </g>
-  <g class="task task4" opacity="0" aria-hidden="true">
-<rect x="28" y="58" width="1144" height="43" rx="8" fill="#FFFFFF"/><text class="cmd4" x="48" y="86" fill="#372A22" textLength="230" lengthAdjust="spacingAndGlyphs">Call a frame-count tool</text><text x="32" y="124" fill="#372A22" font-weight="600">Recorded adapter result</text>
-    <text class="row4_0" x="30" y="153" fill="#54483C" xml:space="preserve">Capture length: 288 frames</text>
-    <text class="transition4" opacity="0" x="30" y="227" fill="#54483C">Starting a new conversation…</text>
-  </g>
-  <g class="task task5" opacity="0" aria-hidden="true">
-<rect x="28" y="58" width="1144" height="43" rx="8" fill="#FFFFFF"/><text class="cmd5" x="48" y="86" fill="#372A22" textLength="250" lengthAdjust="spacingAndGlyphs">Execute a dependent batch</text><text x="32" y="124" fill="#372A22" font-weight="600">Recorded adapter result</text>
-    <text class="row5_0" x="30" y="153" fill="#54483C" xml:space="preserve">Capture length: 288 frames</text>
-    <text class="row5_1" x="30" y="177" fill="#54483C" xml:space="preserve">Estimated storage: 36,864 KiB</text>
-    <text class="transition5" opacity="0" x="30" y="227" fill="#54483C">Starting a new conversation…</text>
-  </g>
+<rect x="1" y="1" width="968" height="264" rx="16" fill="#F8F3ED" stroke="#604336" stroke-opacity=".5"/>
+<path d="M1 43H969" stroke="#604336" stroke-opacity=".35"/>
+<circle cx="25" cy="22" r="5" fill="#9A5A43"/>
+<g font-family="system-ui, sans-serif" font-size="17">
+<text x="43" y="28" fill="#4B382F" font-size="16" font-weight="600">Illustrative Claude Desktop conversation</text>
+<g class="task task1">
+<text x="252" y="73" fill="#604336" font-size="12" font-weight="600">YOU</text>
+<rect x="236" y="83" width="704" height="42" rx="18" fill="#EEDFCC"/>
+<text x="252" y="110" fill="#4B382F">What inputs should my frame-count tool expose?</text>
+<text x="50" y="71" fill="#604336" font-size="12">1/5</text>
+<g class="activity1" opacity="0">
+<circle cx="54" cy="170" r="4" fill="#9A5A43"/>
+<text x="68" y="175" fill="#604336" font-size="15">Checking the tool schema…</text>
+</g>
+<g class="answer1">
+<circle cx="53" cy="167" r="12" fill="#9A5A43"/>
+<path d="M47 167l4 4 7-8" fill="none" stroke="#F8F3ED" stroke-width="2"/>
+<text x="77" y="172" fill="#604336" font-size="12" font-weight="600">OBSERVED RESULT</text>
+<rect x="36" y="184" width="884" height="42" rx="18" fill="#FFFFFF"/>
+<text x="53" y="211" fill="#4B382F">The tool requires two integers: seconds and fps.</text>
+</g>
+</g>
+<g class="task task2" opacity="0">
+<text x="252" y="73" fill="#604336" font-size="12" font-weight="600">YOU</text>
+<rect x="236" y="83" width="704" height="42" rx="18" fill="#EEDFCC"/>
+<text x="252" y="110" fill="#4B382F">Does the frame-count tool handle these three test cases?</text>
+<text x="50" y="71" fill="#604336" font-size="12">2/5</text>
+<g class="activity2" opacity="0">
+<circle cx="54" cy="170" r="4" fill="#9A5A43"/>
+<text x="68" y="175" fill="#604336" font-size="15">Running three tool checks…</text>
+</g>
+<g class="answer2">
+<circle cx="53" cy="167" r="12" fill="#9A5A43"/>
+<path d="M47 167l4 4 7-8" fill="none" stroke="#F8F3ED" stroke-width="2"/>
+<text x="77" y="172" fill="#604336" font-size="12" font-weight="600">OBSERVED RESULT</text>
+<rect x="36" y="184" width="884" height="62" rx="18" fill="#FFFFFF"/>
+<text x="53" y="211" fill="#4B382F">All three checks passed. The tool returned 288, 120, and 0 frames for the three</text>
+<text x="53" y="233" fill="#4B382F">test cases.</text>
+</g>
+</g>
+<g class="task task3" opacity="0">
+<text x="252" y="73" fill="#604336" font-size="12" font-weight="600">YOU</text>
+<rect x="236" y="83" width="704" height="42" rx="18" fill="#EEDFCC"/>
+<text x="252" y="110" fill="#4B382F">What happens if I pass “twelve” instead of a number?</text>
+<text x="50" y="71" fill="#604336" font-size="12">3/5</text>
+<g class="activity3" opacity="0">
+<circle cx="54" cy="170" r="4" fill="#9A5A43"/>
+<text x="68" y="175" fill="#604336" font-size="15">Testing invalid input…</text>
+</g>
+<g class="answer3">
+<circle cx="53" cy="167" r="12" fill="#9A5A43"/>
+<path d="M47 167l4 4 7-8" fill="none" stroke="#F8F3ED" stroke-width="2"/>
+<text x="77" y="172" fill="#604336" font-size="12" font-weight="600">OBSERVED RESULT</text>
+<rect x="36" y="184" width="884" height="42" rx="18" fill="#FFFFFF"/>
+<text x="53" y="211" fill="#4B382F">The tool rejected “twelve” as an invalid integer and returned no frame count.</text>
+</g>
+</g>
+<g class="task task4" opacity="0">
+<text x="252" y="73" fill="#604336" font-size="12" font-weight="600">YOU</text>
+<rect x="236" y="83" width="704" height="42" rx="18" fill="#EEDFCC"/>
+<text x="252" y="110" fill="#4B382F">How many frames do I need for twelve seconds at 24 fps?</text>
+<text x="50" y="71" fill="#604336" font-size="12">4/5</text>
+<g class="activity4" opacity="0">
+<circle cx="54" cy="170" r="4" fill="#9A5A43"/>
+<text x="68" y="175" fill="#604336" font-size="15">Calling the frame-count tool…</text>
+</g>
+<g class="answer4">
+<circle cx="53" cy="167" r="12" fill="#9A5A43"/>
+<path d="M47 167l4 4 7-8" fill="none" stroke="#F8F3ED" stroke-width="2"/>
+<text x="77" y="172" fill="#604336" font-size="12" font-weight="600">OBSERVED RESULT</text>
+<rect x="36" y="184" width="884" height="42" rx="18" fill="#FFFFFF"/>
+<text x="53" y="211" fill="#4B382F">Twelve seconds at 24 fps needs 288 frames.</text>
+</g>
+</g>
+<g class="task task5" opacity="0">
+<text x="252" y="73" fill="#604336" font-size="12" font-weight="600">YOU</text>
+<rect x="236" y="83" width="704" height="42" rx="18" fill="#EEDFCC"/>
+<text x="252" y="110" fill="#4B382F">Estimate storage for that capture at 128 KiB per frame.</text>
+<text x="50" y="71" fill="#604336" font-size="12">5/5</text>
+<g class="activity5" opacity="0">
+<circle cx="54" cy="170" r="4" fill="#9A5A43"/>
+<text x="68" y="175" fill="#604336" font-size="15">Running the dependent batch…</text>
+</g>
+<g class="answer5">
+<circle cx="53" cy="167" r="12" fill="#9A5A43"/>
+<path d="M47 167l4 4 7-8" fill="none" stroke="#F8F3ED" stroke-width="2"/>
+<text x="77" y="172" fill="#604336" font-size="12" font-weight="600">OBSERVED RESULT</text>
+<rect x="36" y="184" width="884" height="42" rx="18" fill="#FFFFFF"/>
+<text x="53" y="211" fill="#4B382F">The batch passed the 288-frame result to the storage estimate: 36,864 KiB.</text>
+</g>
+</g>
 </g>
 </svg>
