@@ -148,7 +148,7 @@ def phases(path, start, initialized, verified):
     warmup = groups("warm_", module_ready, initialized)
     bridge_work = groups(("discover_port", "connect", "warm_"), module_ready, initialized)
     assert bridge_work == discover_port + connect + warmup, "overlapping startup labels"
-    first_read = groups("bridge_rpc:get_hierarchy", initialized, verified)
+    first_read = groups("bridge_rpc:get_scene_tree", initialized, verified)
     assert registration > 0 and connect > 0 and first_read > 0, "missing profile marker"
     return {
         "launch_to_entry": entry - start,
