@@ -8,9 +8,19 @@ A Python framework for developers building local Model Context Protocol (MCP) se
 
 This library does not install a standalone CLI. [Cocos MCP](https://github.com/german-krasnikov/biome-cocos-mcp) uses Biome's shared CLI code to publish its own commands. With Git, Python 3.11 or later and [uv](https://docs.astral.sh/uv/), try describing a tool from that adapter's checkout.
 
+<details>
+<summary>Get the Cocos adapter</summary>
+
 ```sh
 git clone https://github.com/german-krasnikov/biome-cocos-mcp.git
 cd biome-cocos-mcp
+```
+
+</details>
+
+From the Cocos adapter checkout:
+
+```sh
 uv run --project server --locked --no-dev cocos-mcp describe get_scene_tree
 ```
 
@@ -19,13 +29,32 @@ get_scene_tree(depth:int=3, format:string="json", root_id:string="", max_nodes:i
 Inspect the active scene hierarchy.
 ```
 
-![Cocos MCP runs the shared Biome MCP CLI. The offline output shows the get_scene_tree signature and read-only marker. The README provides a copyable transcript.](docs/assets/readme-cli.svg)
+<details>
+<summary>Watch the looping terminal demo</summary>
+
+![Looping terminal reel of five recorded CLI tasks. Static transcripts are linked below.](docs/assets/readme-cli.svg)
+
+</details>
+
+[See five recorded CLI tasks](docs/cli-gallery.md).
+
+<details>
+<summary>View the illustrative Claude Desktop-style demo</summary>
+
+This illustrative Claude Desktop-style view replays the same terminal results. It is not a recording of a Claude conversation or MCP calls. To reproduce it, run the gallery commands through an independently configured terminal connector, or run them in your terminal and paste the results into Claude.
+
+![Illustrative Claude Desktop-style reel of the five captured command results.](docs/assets/readme-mcp.svg)
+
+</details>
 
 This reads the adapter's local catalog. It does not open Cocos Creator or inspect a live scene.
 
 ## Try a tool in process
 
 After installing the package, run this script. It registers a tool, calls it through a real FastMCP client and prints `12 frames`. The client and server run in the same process, so the example needs no editor, network service or credentials.
+
+<details>
+<summary>View the in-process Python example</summary>
 
 ```python
 import asyncio
@@ -47,6 +76,8 @@ async def main():
 
 asyncio.run(main())
 ```
+
+</details>
 
 To expose this example to a desktop MCP client, replace the final `asyncio.run(main())` with `server.run(transport="stdio")`. Configure the client to launch the Python executable from the installed environment with the script's absolute path as its argument.
 
