@@ -1,6 +1,6 @@
 # Biome MCP architecture
 
-Biome MCP supplies Python components for MCP and CLI adapters. Adapters register their own tools, access an editor or browser and decide which actions are allowed. The [README](../README.md) contains an in-process client and server example.
+Biome MCP supplies Python components for MCP and CLI adapters. Adapters register their own tools, access an editor or browser and decide which actions are allowed. The [README](../README.md) contains an in-process client and server example. The framework is engine-agnostic, not protocol-agnostic. Its MCP layer uses the FastMCP and MCP SDK types behind the boundary, while the command models and batch parser do not own an editor, browser or transport connection.
 
 ## Source map
 
@@ -16,11 +16,11 @@ Biome MCP supplies Python components for MCP and CLI adapters. Adapters register
 
 ## CLI outcomes, progress and input
 
-The generic CLI maps `CommandResult.status` to a process exit code. OK returns 0, invalid arguments 3, a timeout 5 and cancellation 130. Failed or unknown results can carry provider-specific codes, such as 6 for disconnection. An unresolved input request or otherwise unmapped failure returns 1. Text completeness is separate from success. An adapter must verify the required evidence before returning OK. A successful read of a background task’s status does not establish that the task succeeded.
+The generic CLI maps `CommandResult.status` to a process exit code. OK returns 0, invalid arguments 3, a timeout 5 and cancellation 130. Failed or unknown results use the framework’s [exit-code table](../src/biome_mcp/cli/_constants.py) for recognized `error_code` values, such as 6 for `CONNECTION_LOST`. An arbitrary provider error code does not become an exit code. An unresolved input request or otherwise unmapped failure returns 1. Text completeness is separate from success. An adapter must verify the required evidence before returning OK. A successful read of a background task’s status does not establish that the task succeeded.
 
 `batch` reports steps in input order and propagates the first nonzero result. Dependent operations should verify the prior result and use its actual identifier. Request progress can be passed via `RequestProgressReporter(ctx.report_progress)` to `BatchExecutor(on_progress=...)`. Long-running job storage and cancellation are adapter concerns.
 
-`call TOOL --follow INTERVAL` polls a declared read operation. Failed polls count against the limit, and cancellation, timeout, unknown delivery or a native input request stops automatic retry. A bounded successful observation is not the final task verdict. For native MCP input requests the CLI displays the public identifiers and methods. Continue in an MCP client, which owns continuation state through its transport.
+`call TOOL --follow INTERVAL` polls a tool whose provider declares `effect="read"` and implements `call_tool_async`. Failed polls count against the limit, and cancellation, timeout, unknown delivery or a native input request stops automatic retry. A bounded successful observation is not the final task verdict. For native MCP input requests the CLI displays the public identifiers and methods. Continue in an MCP client, which owns continuation state through its transport.
 
 `BatchSkill` and `DEFAULT_BATCH_SKILL` from `biome_mcp.mcp.skills` can be used without starting MCP. At runtime, `register_skills` publishes canonical instructions through a native skill, prompt and resource.
 
@@ -163,8 +163,7 @@ Cocos and libGDX package their own batch instructions with their Python wheel. T
 ### CommandResult.hint for error recovery
 
 `CommandResult.error("code", "msg", hint="try foo=bar")` — recovery instruction
-for the LLM. `SchemaGuard` fills `hint` with the corrected call template on arg errors.
-`GuardResult.elicit_prompt` pipes through to `hint` at the adapter level.
+for the LLM. `SchemaGuard` returns `GuardResult.elicit_prompt` with a template containing the required arguments. It does not construct a `CommandResult`. The adapter can explicitly carry that template into the public error’s `hint`.
 
 ### ResourceRef for engine-agnostic resource links
 
@@ -208,5 +207,5 @@ result = await run_guards(guards, descriptor, args)
 ```
 LLM calls tool → SchemaGuard DENY with hint → LLM reads hint → corrected call
 ```
-`hint` contains the corrected call template: `"scene.create name=<str> parent=<str>"`.
+For a descriptor named `rename_object` with required `target` and `name`, the adapter can propagate a template such as `rename_object target=<str> name=<str>`.
 Measure recovery with invalid-call rate and requests needed to complete the operation.
