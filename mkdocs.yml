@@ -9,3 +9,4 @@ nav:
   - Overview: index.md
   - Tool surfaces: tool-surfaces.md
   - Development: development.md
+  - CLI gallery: cli-gallery.md
