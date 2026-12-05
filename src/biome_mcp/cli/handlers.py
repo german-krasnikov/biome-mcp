@@ -203,6 +203,6 @@ def make_call_handler(
     return handler
 
 
-def make_batch_handler(provider: ToolProvider) -> _Handler:
+def make_batch_handler(provider: ToolProvider, *, prog: str = "batch") -> _Handler:
     from .batch_handler import make_batch_handler as _make
-    return _make(provider)
+    return _make(provider, prog=prog)

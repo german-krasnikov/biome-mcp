@@ -344,3 +344,59 @@ async def test_scene_child_page_retains_cursor_and_uses_native_json_for_projecti
                                            "truncated": True, "next_cursor": "page2"}
         else:
             assert 'cursor="page2"' in content and '\nb' in content
+
+
+@pytest.mark.parametrize(("output", "supplied", "expected"), [
+    ("text", {}, 4),
+    ("text", {"max_nodes": 7}, 7),
+    ("json", {}, -1),
+])
+async def test_projected_tree_retains_available_cursor_and_respects_native_budget(
+    output, supplied, expected,
+):
+    server = AgentMCP("projection", catalog={"get_scene_tree": {"effect": "RO"}}, compact=True)
+    calls = []
+
+    @server.tool(output_schema=None)
+    def get_scene_tree(
+        format: str = "legacy", children_only: bool = False, max_nodes: int = -1,
+    ) -> ToolResult:
+        calls.append((format, children_only, max_nodes))
+        return ToolResult(content="children", structured_content={
+            "nodes": [{"id": f"child-{i}"} for i in range(8 if max_nodes == -1 else max_nodes)],
+            "next_cursor": "page2",
+            "other": "not projected",
+        })
+
+    result = await server.invoke(
+        "get_scene_tree", {"children_only": True, **supplied}, write=False,
+        output=output, fields=["nodes"], limit=4,
+    )
+    assert calls == [("json", True, expected)]
+    content = result.content[0].text
+    if output == "json":
+        assert json.loads(content) == {
+            "nodes": [{"id": f"child-{i}"} for i in range(8)], "next_cursor": "page2",
+        }
+    else:
+        assert 'cursor="page2"' in content
+        assert [row for row in content.splitlines() if row.startswith("child-")] == [
+            f"child-{i}" for i in range(expected)
+        ]
+        assert "not projected" not in content
+
+
+def test_cli_tree_selects_native_json_for_text_projection(live, monkeypatch, capsys):
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from biome_mcp.cli.engine import engine_cli
+
+    server, _ = live
+    bridge = SimpleNamespace(disconnect=AsyncMock())
+    monkeypatch.setattr(sys, "argv", ["game", "tree", "--fields", "root"])
+    assert engine_cli(lambda *_: server, lambda: bridge, server.catalog) == 0
+    captured = capsys.readouterr()
+    assert captured.out == "root: First\n"
+    assert captured.err == ""

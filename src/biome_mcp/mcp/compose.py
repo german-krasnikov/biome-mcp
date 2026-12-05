@@ -16,6 +16,7 @@ from fastmcp.tools import FunctionTool, Tool, ToolResult
 from fastmcp.utilities.versions import VersionSpec
 from mcp_types import TextContent, ToolAnnotations
 
+from biome_mcp.mcp.protocol_errors import ToolLookupErrors
 from biome_mcp.models.descriptor import CommandDescriptor, CommandEffect
 
 SchemaHook = Callable[[str, dict[str, Any]], None]
@@ -133,6 +134,7 @@ class CompactMCP(FastMCP):
         **kwargs: Any,
     ) -> None:
         super().__init__(name, **kwargs)
+        self.add_middleware(ToolLookupErrors())
         self.add_transform(_ToolSchemas(schema_hooks, auto_title=True))
         self._reject_unknown_args = reject_unknown_args
         self._etag_cache = etag_cache

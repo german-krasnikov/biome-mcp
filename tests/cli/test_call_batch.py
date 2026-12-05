@@ -111,3 +111,26 @@ def test_s26_exit_code_internal_error() -> None:
 
 def test_s26_exit_code_cancelled() -> None:
     assert exit_code_for(BiomeError(ErrorCode.CANCELLED, "")) == 130
+
+
+def test_batch_handler_uses_registered_program_in_diagnostics(capsys):
+    import pytest
+
+    from biome_mcp.cli.app import BiomeCLI
+    from biome_mcp.cli.generic import make_batch_handler
+    from tests.cli.conftest import FakeToolProvider
+
+    cli = BiomeCLI(FakeToolProvider())
+    cli.add("execute_batch", make_batch_handler(cli.provider, prog="execute_batch"))
+
+    for name in ("batch", "execute_batch"):
+        with pytest.raises(SystemExit) as exc:
+            cli.dispatch_one([name, "--unknown-option"])
+        assert exc.value.code == 2
+        diagnostic = capsys.readouterr().err
+        assert f"usage: {name} " in diagnostic
+        assert f"{name}: error: unrecognized arguments: --unknown-option" in diagnostic
+        assert cli.dispatch_one([name, "scene_inspect not-a-key-value"]) == 3
+        assert capsys.readouterr().err.startswith(f"error: {name}: ")
+        assert cli.dispatch_one([name, "unknown_tool"]) == 1
+        assert capsys.readouterr().err.startswith(f"error: {name}[1]: unknown_tool: ")

@@ -237,3 +237,27 @@ async def test_compact_catalog_respects_request_scopes_across_clients():
                 assert not public.is_error
 
     assert calls == ["private", "public", "public", "private", "public"]
+
+
+async def test_brief_tool_help_uses_callable_arguments_and_defaults():
+    catalog = {
+        "get_scene_tree": {
+            "effect": "RO",
+            "category": "SCENE",
+            "summary": "Read the tree",
+            "args": {"depth": {"type": "integer", "default": 1}, "retired": {"type": "string"}},
+        },
+    }
+    server = AgentMCP("runtime-signature", catalog=catalog, compact=True)
+
+    @server.tool()
+    def get_scene_tree(depth: int, format: Literal["text", "json"] = "json", max_nodes: int = 50):
+        pytest.fail("Requesting tool help must not execute an engine tool")
+
+    server.register_agent_tools()
+    async with Client(server) as client:
+        result = await client.call_tool("tool_help", {"tool": "get_scene_tree"})
+    assert result.content[0].text == (
+        'get_scene_tree(depth:integer, format:string="json", max_nodes:integer=50) [RO]\n'
+        "Read the tree"
+    )

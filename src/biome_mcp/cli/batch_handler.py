@@ -19,12 +19,12 @@ def _err(msg: str) -> None:
     print(msg, file=sys.stderr)
 
 
-def make_batch_handler(provider: ToolProvider) -> _Handler:
+def make_batch_handler(provider: ToolProvider, *, prog: str = "batch") -> _Handler:
     def handler(argv: list[str]) -> int:
         from biome_mcp.batch.parser import parse_batch
         from biome_mcp.cli.generic import exit_code_for
 
-        p = argparse.ArgumentParser(prog="batch", add_help=False)
+        p = argparse.ArgumentParser(prog=prog, add_help=False)
         p.add_argument("dsl", nargs="?", default="")
         p.add_argument("--file", default=None)
         p.add_argument("--stdin", action="store_true")
@@ -43,7 +43,7 @@ def make_batch_handler(provider: ToolProvider) -> _Handler:
         try:
             doc = parse_batch(dsl)
         except BiomeError as exc:
-            _err(f"error: batch: {exc.message}")
+            _err(f"error: {prog}: {exc.message}")
             return exit_code_for(exc)
 
         any_error = False
@@ -56,7 +56,7 @@ def make_batch_handler(provider: ToolProvider) -> _Handler:
                 print(f"{prefix}{result.text}")
             except BiomeError as exc:
                 _err(
-                    f"error: batch[{cmd.ordinal}]: "
+                    f"error: {prog}[{cmd.ordinal}]: "
                     f"{cmd.name}: {exc.message}"
                 )
                 any_error = True

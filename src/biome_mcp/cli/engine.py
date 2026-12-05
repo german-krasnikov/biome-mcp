@@ -148,8 +148,6 @@ def engine_cli(
                             args[name] = value
                     if "root_id" in supported:
                         args.setdefault("root_id", "")
-                    if "format" in supported:
-                        args.setdefault("format", "json" if options.json else "text")
                     if "max_nodes" in supported and (
                         options.limit is not None or not options.json or children
                     ):

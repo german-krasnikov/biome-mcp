@@ -45,3 +45,32 @@ def _legacy_output_schema(schema: dict[str, Any]) -> dict[str, Any]:
         "x-fastmcp-wrap-result": True,
         **{key: schema[key] for key in ("$defs", "definitions") if key in schema},
     }
+
+
+def schema_type(property_schema: dict[str, Any], schema: dict[str, Any]) -> str:
+    """Summarize common JSON Schema types without copying the complete descriptor."""
+    return _schema_type(property_schema, schema, frozenset())
+
+
+def _schema_type(
+    part: dict[str, Any], schema: dict[str, Any], seen: frozenset[str]
+) -> str:
+    if not isinstance(part, dict):
+        return "any"
+    kind = part.get("type")
+    if isinstance(kind, str):
+        return kind
+    if isinstance(kind, list):
+        return "|".join(kind)
+    if alternatives := part.get("anyOf") or part.get("oneOf"):
+        types = (_schema_type(option, schema, seen) for option in alternatives)
+        return "|".join(dict.fromkeys(types))
+    ref = part.get("$ref", "")
+    if ref.startswith("#/") and ref not in seen:
+        target = schema
+        for token in ref[2:].split("/"):
+            target = target.get(token.replace("~1", "/").replace("~0", "~"), {})
+            if not isinstance(target, dict):
+                return "any"
+        return _schema_type(target, schema, seen | {ref})
+    return "any"
