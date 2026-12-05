@@ -4,7 +4,7 @@
 
 **Claude Code** · Five short developer requests and the results observed in real tool runs.
 
-![Replay of five developer requests and their observed results.](assets/readme-claude-code.svg)
+![Replay of five developer requests and their observed results.](assets/claude-code-terminal.svg)
 
 **Claude Desktop-style replay** · An illustrative conversation using the same observed results, not a recorded Desktop or native MCP session.
 
