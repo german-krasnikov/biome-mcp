@@ -1,28 +1,28 @@
-# Архитектура biome-mcp
+# Biome MCP architecture
 
-Библиотека предоставляет Python-компоненты для авторов MCP-серверов и CLI. Приложение регистрирует инструменты, соединяется со своим движком или браузером и определяет, какие действия разрешены. Минимальный исполнимый клиент и сервер приведены в [README](../README.md).
+Biome MCP supplies Python components for MCP and CLI adapters. Adapters register their own tools, access an editor or browser and decide which actions are allowed. The [README](../README.md) contains an in-process client and server example.
 
-## Карта исходников
+## Source map
 
-| Слой | Контракт и реализация |
+| Layer | Implementation |
 |---|---|
-| Модель команды | [CommandDescriptor](../src/biome_mcp/models/descriptor.py) хранит типы параметров, эффект и требования. [CommandResult](../src/biome_mcp/models/result.py) возвращает статус, текст, дополнительные данные, подсказку и ссылки на ресурсы. |
-| Проверка | [run_guards](../src/biome_mcp/guards.py) применяет выбранные адаптером проверки схемы, пространства имён и возможностей. |
-| MCP | [CompactMCP](../src/biome_mcp/mcp/compose.py) применяет трансформации схем, [AgentMCP](../src/biome_mcp/mcp/agent_surface.py) предоставляет профили выдачи и вызова. Транспорт MCP обслуживает FastMCP. |
-| CLI | [BiomeCLI](../src/biome_mcp/cli/app.py) принимает ToolProvider. Регистрация серверного режима и подключение приложения принадлежат адаптеру. |
-| Пакетное исполнение | [Парсер](../src/biome_mcp/batch/parser.py) создаёт документ из строк, [исполнитель](../src/biome_mcp/batch/executor.py) разрешает ссылки на результаты шагов и вызывает переданный обработчик. |
-| Соединение с приложением | [transport](../src/biome_mcp/transport) содержит framing, heartbeat, повторные соединения и журнал запросов. Политики и разбор ответа редактора выбирает адаптер. |
-| Генерация | Корневой [biome.project](../biome.project) указывает версии и цели для политик, моделей и деклараций модулей. Список выполняемых и частично поддержанных проверок приведён в [dsl/README.md](../dsl/README.md). |
+| Command model | [CommandDescriptor](../src/biome_mcp/models/descriptor.py) declares parameters, effects and capabilities. [CommandResult](../src/biome_mcp/models/result.py) carries status, text, data, hints and resource links. |
+| Validation | [run_guards](../src/biome_mcp/guards.py) applies the adapter’s configured guards. |
+| MCP | [CompactMCP](../src/biome_mcp/mcp/compose.py) transforms schemas. [AgentMCP](../src/biome_mcp/mcp/agent_surface.py) adds compact discovery and invocation. FastMCP owns the MCP transport. |
+| CLI | [BiomeCLI](../src/biome_mcp/cli/app.py) uses a ToolProvider. The adapter owns the application connection and registers its server entry point. |
+| Batch | The [parser](../src/biome_mcp/batch/parser.py) reads text commands. The [executor](../src/biome_mcp/batch/executor.py) resolves references and calls the supplied handler. |
+| App transport | [transport](../src/biome_mcp/transport) provides framing, connection and retry support. Adapters choose policy and interpret native responses. |
+| Generation | [biome.project](../biome.project) pins the DSL and declares generated artifacts. See the [generation and validation guide](../dsl/README.md). |
 
-## Как общий CLI сообщает исход операции
+## CLI outcomes, progress and input
 
-В generic CLI обработчики `call` и `batch` возвращают код процесса по типизированному `CommandResult.status`. Статус OK даёт 0. Для некорректных аргументов код равен 3, для таймаута — 5, для отмены — 130. При failed и unknown учитывается код ошибки провайдера, в том числе 6 для потери связи. У незавершённого запроса ввода и ошибки без специального кода результат 1. Полнота текстового представления учитывается отдельно. Адаптер отвечает за проверку обязательного доказательства до возврата OK. Успешное чтение статуса фоновой задачи сообщает об успехе самого чтения. В ответе FastMCP с запросом ввода CLI показывает публичные идентификаторы и методы. Для продолжения используйте MCP-клиент. Состояние продолжения принадлежит протокольному транспорту.
+The generic CLI maps `CommandResult.status` to a process exit code. OK returns 0, invalid arguments 3, a timeout 5 and cancellation 130. Failed or unknown results can carry provider-specific codes, such as 6 for disconnection. An unresolved input request or otherwise unmapped failure returns 1. Text completeness is separate from success. An adapter must verify the required evidence before returning OK. A successful read of a background task’s status does not establish that the task succeeded.
 
-`batch` выводит результат каждой команды в порядке входа и сохраняет первый ненулевой код для всего процесса. Для зависимых действий сначала проверяйте результат и извлекайте фактический идентификатор. Клиентский Code Mode подходит, когда внутри одного обращения хоста нужно дочитать и проверить квитанцию. В стоимость такого маршрута входят аргументы, внутренние MCP-вызовы и получение всех обязательных доказательств.
+`batch` reports steps in input order and propagates the first nonzero result. Dependent operations should verify the prior result and use its actual identifier. Request progress can be passed via `RequestProgressReporter(ctx.report_progress)` to `BatchExecutor(on_progress=...)`. Long-running job storage and cancellation are adapter concerns.
 
-`call TOOL --follow INTERVAL` допускает опрос инструмента с объявленным эффектом read. Лимит опросов включает неудачные попытки. После отмены, таймаута, неизвестной доставки или запроса ввода автоматический повтор прекращается. Ограниченная успешная выборка по `--max-polls` завершает наблюдение. Для получения вердикта самой задачи адаптер проверяет её lifecycle и доказательства.
+`call TOOL --follow INTERVAL` polls a declared read operation. Failed polls count against the limit, and cancellation, timeout, unknown delivery or a native input request stops automatic retry. A bounded successful observation is not the final task verdict. For native MCP input requests the CLI displays the public identifiers and methods. Continue in an MCP client, which owns continuation state through its transport.
 
-Для офлайн-инструкции можно импортировать `BatchSkill` и `DEFAULT_BATCH_SKILL` из `biome_mcp.mcp.skills` без запуска MCP. При настройке сервера `register_skills` публикует канонический текст через native Skill, prompt и resource. При оценке новой инструкции проверяйте правильность результата с первой попытки, включая полноту квитанций и число запусков, которое потребовалось пользователю.
+`BatchSkill` and `DEFAULT_BATCH_SKILL` from `biome_mcp.mcp.skills` can be used without starting MCP. At runtime, `register_skills` publishes canonical instructions through a native skill, prompt and resource.
 
 ## Facts Injection Pattern
 
@@ -42,100 +42,30 @@ changes. Compile DSL locally and verify generated artifacts against the source.
 
 See [transport retry](../src/biome_mcp/transport/retry.py) and the [generated circuit breaker policy](../src/biome_mcp/decisions/circuit_breaker_policy.py) for the framework behavior. The [editor contract library](https://github.com/german-krasnikov/biome-game-engine-core-mcp) owns shared rules about scene objects, compilation and verification.
 
-## MCP roadmap и FastMCP • 4 декабря 2026
+## Protocol and measurement
 
-В `5d6eea5` появились prompts и ресурс каталога, в `33620b0` — компактная подсказка и валидация аргументов. Обзор `5077461` предшествует `d6c8112`, который добавил четырёхинструментный профиль `AgentMCP` и аудит по stdio. Именно этот профиль используют Cocos и libGDX.
+The supported FastMCP version is pinned in [pyproject.toml](../pyproject.toml). Use the adapter manifest and lockfile to determine its installed version, and check [protocol tests](../tests/mcp) for negotiated behavior rather than inferring it from an upstream roadmap. The in-process tests cover modern discovery, earlier handshake clients, typed outputs, progress, cache metadata and resource links.
 
-Выпущенная ревизия протокола — **2026-07-28**. Августовский обзор подводит итоги этой ревизии, включая `server/discover` и перенос Tasks в расширение. Официальная карта от 16 ноября указывает **30 марта 2027** как плановую дату следующего релиза. [Обзор изменений](https://blog.modelcontextprotocol.io/posts/mcp-roadmap/) · [Текущая дорожная карта](https://modelcontextprotocol.io/development/roadmap)
+In the compact profile, use `discover_tools` to find candidates and `tool_help(tool="…", full=true)` to retrieve a single descriptor as JSON text. Typed direct calls remain available in the full profile. [Code Mode tests](../tests/mcp/test_code_mode.py) validate a direct result against its output schema, pass that result to a second tool and ensure a failed first call stops the chain.
 
-С версии **biome-mcp 0.2.0** обычная установка закрепляет `fastmcp==4.2.6`. `CompactMCP` наследует `fastmcp.FastMCP`, а `AgentMCP` добавляет компактную выдачу. Профиль выбирается в момент запуска. Прямые вызовы, сериализация, расширения и транспорты обслуживаются одним сервером. Для встроенных типов протокола используется пакет MCP, который устанавливает FastMCP. [FastMCP 4.2.6](https://github.com/PrefectHQ/fastmcp/releases/tag/v4.2.6)
+Compare the cost of discovery and a selected descriptor independently of the cost of completing a task. For task-level comparisons, keep the host and model fixed, account for all input and output tokens including failed attempts, and verify engineering results with an independent fixture. Missing usage or zero successes leaves cost per success unknown.
 
-Версию серверного backend для конкретного адаптера смотрите в его манифесте и lock-файле. Далее приведены измерения на указанных адаптерах и ревизиях.
+### Historical adapter measurements
 
-| Направление MCP | Что предоставляет FastMCP | Что использует Biome и что ещё предстоит |
-|---|---|---|
-| Агентные сообщения | Прогресс запроса, фоновые Tasks с `fastmcp[tasks]` и `TasksExtension`. Экспериментальный пакет Events поддерживает опрос и поток событий. [Tasks](https://gofastmcp.com/docs/servers/tasks) · [Events](https://gofastmcp.com/docs/servers/events) | Для обычного batch адаптер передаёт `RequestProgressReporter(ctx.report_progress)` в `BatchExecutor(on_progress=...)`. Хранилище фоновых заданий, отмена и возобновление после рестарта остаются задачей конкретного адаптера. Доставка webhook пока отсутствует и в FastMCP. |
-| HTTP и кэширование | Согласование версии, транспорт без сессии и клиентское кэширование по TTL. [FastMCP 4](https://gofastmcp.com/docs/getting-started/whats-new) | FastMCP обслуживает stdio и Streamable HTTP. Проверены современный и handshake-клиент, а также `ttlMs/cacheScope` в современном листинге. HTTP поверх stdio и стандартный валидатор для `tools/call` остаются в roadmap. |
-| Identity и делегирование | OAuth-провайдеры и обмен подписанного утверждения IdP на токен с ограниченными правами. [Enterprise identity](https://gofastmcp.com/docs/getting-started/whats-new#enterprise-identity) | Для локальных движков действуют проверки эффекта и guard-политики. Для общего HTTP-сервера адаптеру нужны IdP, привязка движка к пользователю и тесты изоляции. |
-| Примитивы и discovery | Поисковые трансформации дают поиск по каталогу и вызов по имени. [Tool Search](https://gofastmcp.com/docs/servers/transforms/tool-search) | В профиле Biome четыре инструмента сохраняют раздельный вызов чтения и записи. Типизированный результат доступен при прямом вызове. Ресурсные ссылки, медиа и аннотации сохраняются при компактном вызове. Формат будущего стандарта progressive discovery ещё обсуждается. |
-| SDK и расширения | Провайдер навыков публикует манифест и обычные ресурсы. [Skills](https://gofastmcp.com/docs/servers/skills) | `register_skills` публикует исполняемую инструкцию адаптера через `SkillCatalogProvider`. Эти же инструкции доступны через CLI `skills`, prompt и отдельный Markdown-ресурс. Тесты проверяют согласование расширения, получение навыка, каталога и подсказки через клиент. |
+The December 4, 2026 audit recorded complete stdio JSON-RPC responses using `o200k_base`. The gates were four compact tools and at least 95% fewer listing tokens. The live trees came from Cocos Creator 3.8.8 and libGDX 1.14.2.
 
-### KPI, измерения и критерии приёмки
-
-#### Практики официального руководства MCP
-
-| Возможность | Контракт общего сервера | Что проверить |
-|---|---|---|
-| Поиск с постепенным раскрытием | Хост выбирает, какие схемы показать модели. Прямой профиль предоставляет типизированный каталог. В компактном профиле `discover_tools` находит имя, а `tool_help` показывает краткую сигнатуру. Вызов `tool_help(tool="…", full=true)` возвращает JSON-дескриптор выбранного инструмента в текстовом блоке. Дескриптор берётся из доступного модели каталога FastMCP для согласованной версии протокола. | Стоимость первоначального каталога и одной выбранной карточки; сохранность обязательных полей, enum и вложенных ограничений; первый предметный вызов с правильными аргументами. [Client Best Practices](https://modelcontextprotocol.io/docs/2026-07-28/develop/clients/client-best-practices#progressive-tool-discovery) |
-| Программные вызовы | Клиент может соединять прямые MCP-инструменты через типизированные данные в песочнице хоста. FastMCP 4.2.6 предоставляет экспериментальный `CodeModeClient`. Для инструмента с объявленной `outputSchema` сервер возвращает соответствующий `structuredContent`. Тест прямого клиента валидирует ответ по этой схеме. Тест `CodeModeClient` передаёт полученное значение во второй инструмент и проверяет остановку цепочки при ошибке первого. [Интеграционные тесты](../tests/mcp/test_code_mode.py) | Сравнить прямые вызовы, применимый batch и клиентскую композицию на одной задаче. Отдельно учесть размеры скрипта, промежуточных результатов, показанных модели, финального вывода и число реально дошедших до сервера вызовов. Успех подтверждает независимая проверка данных. [Программные вызовы](https://modelcontextprotocol.io/docs/2026-07-28/develop/clients/client-best-practices#execution-architecture) · [Схемы результата](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#output-schema) · [FastMCP 4.2.6](https://github.com/PrefectHQ/fastmcp/releases/tag/v4.2.6) |
-| Кэш каталога и навыки | Стабильный порядок дескрипторов помогает хосту переиспользовать схемы. Для каталогов с TTL и поддержкой подписок изменение списка требует обновления у клиента. Навык доступен по запросу через расширение Skills либо как ресурс или prompt. | При включённом клиентском кэше повтор того же запроса в пределах TTL экономит RPC. После уведомления клиент получает новый каталог. На клиенте с поддерживаемым каналом выполнить пример из полученного навыка. [Кэширование](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching) · [Расширение Skills](https://modelcontextprotocol.io/extensions/skills/overview) |
-
-#### Общие KPI фреймворка
-
-Единица сравнения — пользовательская задача с одинаковым начальным состоянием, бюджетом попыток и независимой проверкой результата. Адаптер предоставляет фикстуру и проверку состояния. Роли операций (поиск, справка, чтение, изменение, проверка) одинаковы для всех адаптеров. Допустимые способы решения задаются условиями задачи до прогона.
-
-| Показатель | Как измерять |
-|---|---|
-| Доля подтверждённых задач | Число задач, прошедших независимую проверку, делить на число начатых задач. Таймауты и ошибки остаются в знаменателе. Для записи проверять цель и побочные изменения. Рядом показывать долю успехов с первой попытки. |
-| Токены на подтверждённую задачу | Сумму входа и выхода модели по всем попыткам группы делить на число подтверждённых задач. Поиск, получение навыка, справка и повторы входят в расход. Указывать долю попыток с полным usage и отдельно категории кэша по правилам провайдера. При неполном учёте или нуле успехов результат не определён. |
-| Сквозное время задачи | От передачи задания хосту до независимой проверки или окончательного отказа, включая повторы. Показывать медиану, p95, размер выборки и таймауты. При малой выборке публиковать наблюдения и максимум. Холодный запуск до первого проверенного чтения измерять отдельной серией. |
-
-Для объяснения результата собирать число клиентских RPC по роли, долю правильных первых предметных вызовов и размер полного обмена при фиксированном токенизаторе. Для ограниченных выдач проверять восстановление запрошенных данных по ID и продолжениям. Для навыка считать его загрузку и последующие вызовы в обеих сравниваемых группах, когда они фактически происходят. Потеря данных или посторонняя запись проваливает сценарий.
-
-Сравнивать парные прогоны базовой и новой версий на одном хосте, модели, транспорте и снимке данных. Публиковать результат по типу задачи и размеру каталога. Портфельный показатель требует явных весов сценариев. Middleware FastMCP измеряет RPC. Для usage нужен журнал хоста, для подтверждения результата — проверяющая фикстура. [Сбор RPC](../src/biome_mcp/mcp/metrics.py) · [Подсчёт расхода](../tests/model_task_scoring.py)
-
-#### Замеры на эталонных адаптерах
-
-Приёмка от 4 декабря измеряет целые JSON-RPC ответы на `tools/list` по stdio с токенизатором `o200k_base`. Допуск — **не более 5% токенов полного каталога** и четыре инструмента в компактном профиле. Деревья взяты из работающих Cocos Creator 3.8.8 и libGDX 1.14.2. Компактные текстовые строки включают стабильные ID.
-
-| Адаптер | Полный → компактный каталог, токены | Экономия каталога | Полное JSON-дерево → компактное дерево, токены |
+| Adapter | Full → compact catalog | Catalog reduction | Full JSON → compact tree |
 |---|---:|---:|---:|
-| Cocos | 15 136 → 555 | 96,3% | 760 → 300 |
-| libGDX | 17 465 → 556 | 96,8% | 434 → 121 |
+| Cocos | 15,136 → 555 | 96.3% | 760 → 300 |
+| libGDX | 17,465 → 556 | 96.8% | 434 → 121 |
 
-После добавления `tool_help(full=true)` повторный stdio-аудит измерил 568 токенов компактного листинга Cocos и 569 у libGDX. Полная карточка дерева по отдельному запросу заняла 265 и 367 токенов соответственно, включая оболочку JSON-RPC. Для обоих адаптеров аудит сверяет карточку с дескриптором из полного листинга. [Стенд](../tests/live_engine_efficiency.py)
+After adding `tool_help(full=true)`, compact listings measured 568 and 569 tokens, and the on-demand tree descriptors measured 265 and 367 tokens respectively. The audit checks parity with the full catalog. Run the [live audit](../tests/README.live-engine-efficiency.md) for your version rather than treating those historical counts as fixed.
 
-В компактном профиле и CLI обычный обзор ограничен 50 узлами. Для выбранной ветки доступны глубина и страницы прямых детей. В CLI это `tree --children --root ID --limit N --json`, затем тот же запрос с `--cursor`. В libGDX параметр `--world` выбирает 3D-мир. Текст сообщает причину неполноты, JSON сохраняет поля продолжения даже при выборе отдельных полей. Результат с `stale_cursor` требует начать ветку заново. Полный профиль сохраняет типизированный API движка. [Команды для повторения](../tests/README.live-engine-efficiency.md)
+In one fully measured December 2026 paired playtest with Codex CLI 0.173.0 arm64 and `gpt-6.2-sol`, both tasks (listing direct children and verifying a rename) passed in both profiles. The average was 130,278.5 tokens per success in the full profile and 96,964 in the compact profile. Two earlier series each had a missing usage record, so aggregate cost across all three is unknown.
 
-Для процессных метрик адаптер FastMCP подключает middleware при создании сервера.
+### Measure in your adapter
 
-```python
-from biome_mcp.mcp.compose import CompactMCP
-from biome_mcp.mcp.metrics import ToolMetrics
-from biome_mcp.metrics import MetricsCollector
-
-metrics = MetricsCollector()
-server = CompactMCP(
-    "engine",
-    middleware=[ToolMetrics(metrics)],
-    cache_ttl=1,
-    cache_scope="private",
-)
-```
-
-- `metrics.snapshot()` содержит число входящих `tools/call` и `tools/list`, ошибок и отмен по методу. Для доли ошибок разделите `.errors` на `.requests` за один интервал. Отмена учитывается отдельно. При отсутствии запросов доля не определена.
-- `.duration_ms` даёт p50 и p95 времени обработки по последним 256 запросам метода. `mcp.tools/list.count` показывает число инструментов в ответе. Аргументы и имена инструментов в метки не попадают. Внутренний вызов движка из `read_game_tool` не удваивает счётчик.
-- Для статического каталога на примере задана секунда свежести. Адаптер выбирает TTL по частоте смены доступных инструментов. FastMCP принимает `cache_ttl` в секундах и публикует его в миллисекундах. Прежний словарь `biome_mcp.mcp.cache.CacheHint` относится к данным приложения.
-- `BatchMetrics.round_trips_saved` оценивает сэкономленные клиентские вызовы по числу реально выполненных шагов. Тест с ранней остановкой требует нулевую экономию, если выполнен один шаг.
-
-Из корня репозитория запустите модульные и клиентские тесты. Тесты клиента проверяют согласование версий, progress, ошибки, метаданные и ресурсные ссылки.
-
-```sh
-uv run --extra dev pytest -q
-```
-
-Установленные адаптеры Cocos и libGDX проверяются через stdio. Для сравнения стоимости всей задачи `model_task_efficiency.py` запускает один хост и модель в обоих профилях. Каждая попытка получает отдельную копию мира. Чтение сверяется с прямым запросом к мосту, запись — с состоянием мира после выполнения. В отчёт идут все входные и выходные токены хоста, включая попытки с ошибкой. При неполном usage или нуле успехов показатель на успех не определён. [Плейтесты](../tests/README.live-engine-efficiency.md)
-
-В полностью измеренном парном плейтесте Codex CLI 0.173.0 arm64 и `gpt-6.2-sol` обе задачи — найти детей узла и проверить переименование — завершились в обоих профилях. Средний расход составил **130 278,5 токена на успех в полном и 96 964 в компактном**. В каждой из двух предшествующих серий одна попытка завершилась до получения usage. Общая стоимость по всем трём сериям неизвестна.
-
-### План следующих интеграций
-
-| Когда и где | Работа | Как принять |
-|---|---|---|
-| Ближайший релиз адаптеров Cocos и libGDX | Запускать `--catalog-only` при изменении каталога. Собрать p50/p95 и долю ошибок по одинаковым операциям и нагрузке. | Оба каталога проходят порог 95%. Сравнение задержек указывает адаптер, транспорт, число запросов и размер сцены. SLO задержки установить после базового замера. |
-| Первый адаптер с длительной отменяемой операцией | Подключить штатный TasksExtension и хранилище заданий. Для событий выбрать поддерживаемый режим доставки по возможностям клиента. | Клиент получает результат, может отменить задание и после переподключения прочитать его конечное состояние. Повторный запрос результата выполняет ноль дополнительных записей в движок. |
-| Первый многопользовательский HTTP-адаптер | Настроить проверку аудитории и области действия токена, ограничить discovery и прямой вызов одной политикой. | Два пользователя с разными правами видят только разрешённые объекты. Чужой результат и запрещённая прямая запись недоступны. |
-| Следующий релиз спецификации и SDK | Сверить принятые SEP по HTTP/stdio, ETag, выдаче результатов и discovery. Для реализованных возможностей запустить официальные сценарии conformance и клиентские тесты Biome. | Публиковать поддержку по прошедшим сценариям и согласованной версии протокола. |
+[ToolMetrics](../src/biome_mcp/mcp/metrics.py) records tools/list and tools/call counts, errors, cancellations and latency. It does not label with arguments or tool names. Do not double-count native dispatch from a wrapper as another MCP request. [BatchMetrics](../src/biome_mcp/batch/executor.py) estimates request savings from executed steps rather than planned ones. For tree benchmarks, record the scene, depth, scope, limit, field selection and continuation behavior. The [audit guide](../tests/README.live-engine-efficiency.md) documents one repeatable setup.
 
 ## Token Efficiency
 
@@ -246,19 +176,19 @@ Converted to `mcp_types.ResourceLink` at the MCP boundary in adapters.
 
 ### Tool Design (for adapter developers)
 
-- **Naming:** `namespace.verb_noun`, ≤20 chars. Noun-first groups in listings.
-- **Params:** ≤4 per tool. Mark only truly required as `required=True`. Use enums in description.
+- **Naming:** Use explicit operation names and follow the adapter’s public-name contract. Group related tools by category for discovery.
+- **Params:** Mark only truly required inputs as `required=True`. Prefer typed enum values where supported.
 - **Results:** Plain text by default. Measure savings on the adapter fixture. Actionable error messages.
 - **Split read/write:** Separate tools compose in batch via `$ref`. Combined tools don't.
 - **blast_radius:** 0=single-object, 1=scope, 2+=project. Maps to ToolAnnotations.
 
 ### Token Efficiency (for LLM agents)
 
-1. **Use batch DSL** for >1 related command — saves N-1 round-trips
+1. **Use batch DSL** for related commands that can run together. Savings depend on how many steps actually execute.
 2. **Use conditional reads** when the caller already holds a previous representation
 3. **Load the installed skill on demand** for adapter-specific examples
 4. **Stack schema hooks:** `strip_titles` + `forbid_extra_properties` + `truncate_descriptions(80)`
-5. **Use `on_error=skip`** in batch for optional steps — avoids LLM retry loops
+5. **Use `on_error=skip`** for optional operations only when later steps can proceed without the result.
 6. **Use `PageSpec`** for large results — `limit=50` by default
 
 ### Guard Chain Setup (recommended order)
