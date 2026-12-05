@@ -4,6 +4,23 @@
 
 A Python framework for developers building local Model Context Protocol (MCP) servers and command-line tools. Use it to expose typed tools, validate calls, return compact results, and run related commands in batches. Each application supplies its own tools and connection to the browser or editor.
 
+## First result from a terminal
+
+This library does not install a standalone CLI. [Cocos MCP](https://github.com/german-krasnikov/biome-cocos-mcp) uses Biome's shared CLI code to publish its own commands. With Git, Python 3.11 or later and [uv](https://docs.astral.sh/uv/), try describing a tool from that adapter's checkout.
+
+```sh
+git clone https://github.com/german-krasnikov/biome-cocos-mcp.git
+cd biome-cocos-mcp
+uv run --project server --locked --no-dev cocos-mcp describe get_scene_tree
+```
+
+```text
+get_scene_tree(depth:int=3, format:string="json", root_id:string="", max_nodes:int=1000, include_ids:bool=false) [RO]
+Inspect the active scene hierarchy.
+```
+
+This reads the adapter's local catalog. It does not open Cocos Creator or inspect a live scene.
+
 ## Try a tool in process
 
 After installing the package, run this script. It registers a tool, calls it through a real FastMCP client and prints `12 frames`. The client and server run in the same process, so the example needs no editor, network service or credentials.
