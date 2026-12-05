@@ -261,7 +261,7 @@ async def native(args):
 
     if args.engine == "godot":
         identity = Path(await invoke("editor", action="project_path")).resolve()
-        read_tool, edit_tool = "get_scene_tree", "rename_node"
+        wire_read, wire_edit = "get_scene_tree", "rename_node"
         env = {"GODOT_MCP_PORT": str(args.port), "GODOT_MCP_HOST": "127.0.0.1"}
         root, old, sibling, name_argument = "KPIFixture", "Marker_f8a1c9", None, "new_name"
     else:
@@ -270,7 +270,7 @@ async def native(args):
             raise RuntimeError("Requested port does not match the disposable Unity project")
         hello = await invoke("client_hello", envelope=True)
         identity = Path(hello["projectPath"]).resolve()
-        read_tool, edit_tool = "get_hierarchy", "rename_object"
+        wire_read, wire_edit = "get_hierarchy", "rename_object"
         env = {
             "UNITY_MCP_PORT": str(args.port),
             "UNITY_MCP_HOST": "127.0.0.1",
@@ -282,28 +282,28 @@ async def native(args):
     if identity != args.project:
         raise RuntimeError("Editor identity does not match the disposable project")
     new = "Edited_" + token_hex(4)
-    baseline = str(await invoke(read_tool, depth=2))
+    baseline = str(await invoke(wire_read, depth=2))
     if not all(name in baseline for name in [root, old] + ([sibling] if sibling else [])):
         raise RuntimeError("The required disposable fixture scene is not active")
 
     def classify(tool, arguments, result):
-        if tool == read_tool:
+        if tool == "get_scene_tree":
             return "read"
-        if tool == edit_tool and arguments.get(name_argument) == new:
+        if tool == "rename_node" and arguments.get(name_argument) == new:
             return "edit"
-        if args.engine == "unity" and tool == "batch":
+        if args.engine == "unity" and tool == "execute_batch":
             commands = arguments.get("commands", "").strip().splitlines()
-            if len(commands) == 1 and commands[0].startswith("rename_object "):
+            if len(commands) == 1 and commands[0].startswith("rename_node "):
                 text = json.dumps(result)
                 if new in commands[0] and new in text:
                     return "edit"
         return None
 
     async def verify_old():
-        return str(await invoke(read_tool, depth=2)) == baseline
+        return str(await invoke(wire_read, depth=2)) == baseline
 
     async def verify_new():
-        return str(await invoke(read_tool, depth=2)) == baseline.replace(old, new)
+        return str(await invoke(wire_read, depth=2)) == baseline.replace(old, new)
 
     description = (
         f"Read the currently open {root} scene hierarchy and return the name of its only child."
@@ -328,7 +328,7 @@ async def native(args):
             return read
 
     edit_hint = (
-        "If rename_object is not exposed directly, run only that rename through batch, "
+        "If rename_node is not exposed directly, run only that rename through execute_batch, "
         "then verify in a separate hierarchy call. Do not use execute_code. "
         if args.engine == "unity"
         else ""
@@ -353,7 +353,7 @@ async def native(args):
     finally:
         if await verify_new():
             path = new if args.engine == "godot" else f"/{root}/{new}"
-            await invoke(edit_tool, path=path, **{name_argument: old})
+            await invoke(wire_edit, path=path, **{name_argument: old})
         restored = await verify_old()
         print(json.dumps({"restored": restored}), flush=True)
     return edit and restored

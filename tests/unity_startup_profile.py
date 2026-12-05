@@ -228,7 +228,7 @@ async def run():
                     await session.initialize()
                     initialized = time.perf_counter_ns()
                     hierarchy_calls = peer.count("get_hierarchy")
-                    result = await session.call_tool("get_hierarchy", {"depth": 1})
+                    result = await session.call_tool("get_scene_tree", {"depth": 1})
                     verified = time.perf_counter_ns()
                     assert not result.is_error and "Main Camera" in result.content[0].text
                     assert peer.count("get_hierarchy") > hierarchy_calls

@@ -39,7 +39,7 @@ def test_s13_list_effect_read() -> None:
     assert code == 0
     assert "scene_inspect" in out
     assert "scene_diff" in out
-    assert "get_hierarchy" in out
+    assert "get_scene_tree" in out
     assert "animator" not in out  # write
 
 

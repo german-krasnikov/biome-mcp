@@ -93,7 +93,7 @@ async def test_frame_read_header_incomplete_raises():
 
 
 async def test_frame_read_write_roundtrip():
-    original = b'{"id":"0001","cmd":"get_hierarchy"}'
+    original = b'{"id":"0001","cmd":"get_scene_tree"}'
     buf = bytearray()
 
     class _FakeWriter:

@@ -79,9 +79,9 @@ async def measure(args, port, role, source, target, actor_class, project_name):
             for block in _result.get("content", [])
         ):
             return "identity"
-        if tool == "rename_actor" and arguments == {"label": source, "new_label": target}:
+        if tool == "rename_node" and arguments == {"label": source, "new_label": target}:
             return "edit"
-        if tool in {"get_actor", "describe_actor"} and arguments.get("label") == label:
+        if tool in {"get_actor", "describe_node"} and arguments.get("label") == label:
             return "read"
 
     usage, actions, calls, errors, pending, other, retries = evidence(lines, classify)

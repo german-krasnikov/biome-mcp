@@ -38,7 +38,7 @@ FAKE_TOOLS: list[ToolInfo] = [
         "namespace": "animator",
     },
     {
-        "name": "get_hierarchy",
+        "name": "get_scene_tree",
         "description": "Get object hierarchy",
         "input_schema": {"properties": {"depth": {"type": "integer"}}, "required": []},
         "effect": "read",
