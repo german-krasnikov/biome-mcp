@@ -2,13 +2,13 @@
 
 ## Watch the recorded tasks
 
-**Claude Code → Bash → CLI** · Five real Bash calls and their standard output.
+**Claude Code** · Five short developer requests and the results observed in real tool runs.
 
-![Replay of five real Claude Code Bash calls and their recorded standard output.](assets/readme-claude-code.svg)
+![Replay of five developer requests and their observed results.](assets/readme-claude-code.svg)
 
-**Claude Desktop-style replay** · An illustrative replay of recorded results, not a live Claude conversation or MCP session.
+**Claude Desktop-style replay** · An illustrative conversation using the same observed results, not a recorded Desktop or native MCP session.
 
-![Illustrative Claude Desktop-style replay of five recorded terminal results.](assets/readme-mcp.svg)
+![Illustrative Claude Desktop conversations showing the same requests and outcomes.](assets/readme-mcp.svg)
 
 **Interactive CLI** · The framework example opens its own shell. The Cocos adapter’s catalog commands run in the ordinary terminal.
 

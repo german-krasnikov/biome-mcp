@@ -1,108 +1,129 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1170" height="273" viewBox="0 0 1170 273" role="img" aria-labelledby="title desc">
-<title id="title">Claude Code Bash capture</title>
-<desc id="desc">Five captured Bash tool inputs and standard outputs from Claude Code. The companion page supplies static transcripts.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="970" height="266" viewBox="0 0 970 266" role="img" aria-labelledby="title description">
+<title id="title">Claude Code · recorded developer requests</title>
+<desc id="description">Five real natural-language requests and concise results from Claude Code runs. The evidence page contains tool details.</desc>
 <style>
-.task1 { animation: task1 19.530s steps(1,end) infinite }
-@keyframes task1 { 0% { opacity:0 } 1.280082% { opacity:1 } 18.637993%,100% { opacity:0 } }
-.command1_0 { animation: command1_0 19.530s steps(1,end) infinite }
-@keyframes command1_0 { 0% { opacity:0 } 3.225806% { opacity:1 } 18.637993%,100% { opacity:0 } }
-.output1 { animation: output1 19.530s steps(1,end) infinite }
-@keyframes output1 { 0% { opacity:0 } 6.605223% { opacity:1 } 18.637993%,100% { opacity:0 } }
-.row1_0 { animation: row1_0 19.530s steps(1,end) infinite }
-@keyframes row1_0 { 0% { opacity:0 } 7.475678% { opacity:1 } 18.637993%,100% { opacity:0 } }
-.task2 { animation: task2 19.530s steps(1,end) infinite }
-@keyframes task2 { 0% { opacity:0 } 19.662058% { opacity:1 } 39.068100%,100% { opacity:0 } }
-.command2_0 { animation: command2_0 19.530s steps(1,end) infinite }
-@keyframes command2_0 { 0% { opacity:0 } 21.607783% { opacity:1 } 39.068100%,100% { opacity:0 } }
-.output2 { animation: output2 19.530s steps(1,end) infinite }
-@keyframes output2 { 0% { opacity:0 } 24.987199% { opacity:1 } 39.068100%,100% { opacity:0 } }
-.row2_0 { animation: row2_0 19.530s steps(1,end) infinite }
-@keyframes row2_0 { 0% { opacity:0 } 25.857655% { opacity:1 } 39.068100%,100% { opacity:0 } }
-.row2_1 { animation: row2_1 19.530s steps(1,end) infinite }
-@keyframes row2_1 { 0% { opacity:0 } 26.728111% { opacity:1 } 39.068100%,100% { opacity:0 } }
-.row2_2 { animation: row2_2 19.530s steps(1,end) infinite }
-@keyframes row2_2 { 0% { opacity:0 } 27.598566% { opacity:1 } 39.068100%,100% { opacity:0 } }
-.task3 { animation: task3 19.530s steps(1,end) infinite }
-@keyframes task3 { 0% { opacity:0 } 40.092166% { opacity:1 } 57.450077%,100% { opacity:0 } }
-.command3_0 { animation: command3_0 19.530s steps(1,end) infinite }
-@keyframes command3_0 { 0% { opacity:0 } 42.037890% { opacity:1 } 57.450077%,100% { opacity:0 } }
-.output3 { animation: output3 19.530s steps(1,end) infinite }
-@keyframes output3 { 0% { opacity:0 } 45.417307% { opacity:1 } 57.450077%,100% { opacity:0 } }
-.row3_0 { animation: row3_0 19.530s steps(1,end) infinite }
-@keyframes row3_0 { 0% { opacity:0 } 46.287762% { opacity:1 } 57.450077%,100% { opacity:0 } }
-.task4 { animation: task4 19.530s steps(1,end) infinite }
-@keyframes task4 { 0% { opacity:0 } 58.474142% { opacity:1 } 77.060932%,100% { opacity:0 } }
-.command4_0 { animation: command4_0 19.530s steps(1,end) infinite }
-@keyframes command4_0 { 0% { opacity:0 } 60.419867% { opacity:1 } 77.060932%,100% { opacity:0 } }
-.command4_1 { animation: command4_1 19.530s steps(1,end) infinite }
-@keyframes command4_1 { 0% { opacity:0 } 61.443932% { opacity:1 } 77.060932%,100% { opacity:0 } }
-.output4 { animation: output4 19.530s steps(1,end) infinite }
-@keyframes output4 { 0% { opacity:0 } 65.028162% { opacity:1 } 77.060932%,100% { opacity:0 } }
-.row4_0 { animation: row4_0 19.530s steps(1,end) infinite }
-@keyframes row4_0 { 0% { opacity:0 } 65.898618% { opacity:1 } 77.060932%,100% { opacity:0 } }
-.task5 { animation: task5 19.530s steps(1,end) infinite }
-@keyframes task5 { 0% { opacity:0 } 78.084997% { opacity:1 } 97.695853%,100% { opacity:0 } }
-.command5_0 { animation: command5_0 19.530s steps(1,end) infinite }
-@keyframes command5_0 { 0% { opacity:0 } 80.030722% { opacity:1 } 97.695853%,100% { opacity:0 } }
-.command5_1 { animation: command5_1 19.530s steps(1,end) infinite }
-@keyframes command5_1 { 0% { opacity:0 } 81.054788% { opacity:1 } 97.695853%,100% { opacity:0 } }
-.output5 { animation: output5 19.530s steps(1,end) infinite }
-@keyframes output5 { 0% { opacity:0 } 84.639017% { opacity:1 } 97.695853%,100% { opacity:0 } }
-.row5_0 { animation: row5_0 19.530s steps(1,end) infinite }
-@keyframes row5_0 { 0% { opacity:0 } 85.509473% { opacity:1 } 97.695853%,100% { opacity:0 } }
-.row5_1 { animation: row5_1 19.530s steps(1,end) infinite }
-@keyframes row5_1 { 0% { opacity:0 } 86.379928% { opacity:1 } 97.695853%,100% { opacity:0 } }
-@media (prefers-reduced-motion: reduce) { svg * { animation:none !important } .task:not(.task1) { opacity:0 } .task1 { opacity:1 } }
+.task1 { animation: task1 25s steps(1,end) infinite }
+@keyframes task1 { 0% { opacity:0 } 0.3600% { opacity:1 } 19.5200%,100% { opacity:0 } }
+.activity1 { animation: activity1 25s steps(1,end) infinite }
+@keyframes activity1 { 0% { opacity:0 } 4.3600% { opacity:1 } 8.7600%,100% { opacity:0 } }
+.answer1 { animation: answer1 25s steps(1,end) infinite }
+@keyframes answer1 { 0% { opacity:0 } 8.7600% { opacity:1 } 19.5200%,100% { opacity:0 } }
+.task2 { animation: task2 25s steps(1,end) infinite }
+@keyframes task2 { 0% { opacity:0 } 20.3600% { opacity:1 } 39.5200%,100% { opacity:0 } }
+.activity2 { animation: activity2 25s steps(1,end) infinite }
+@keyframes activity2 { 0% { opacity:0 } 24.3600% { opacity:1 } 28.7600%,100% { opacity:0 } }
+.answer2 { animation: answer2 25s steps(1,end) infinite }
+@keyframes answer2 { 0% { opacity:0 } 28.7600% { opacity:1 } 39.5200%,100% { opacity:0 } }
+.task3 { animation: task3 25s steps(1,end) infinite }
+@keyframes task3 { 0% { opacity:0 } 40.3600% { opacity:1 } 59.5200%,100% { opacity:0 } }
+.activity3 { animation: activity3 25s steps(1,end) infinite }
+@keyframes activity3 { 0% { opacity:0 } 44.3600% { opacity:1 } 48.7600%,100% { opacity:0 } }
+.answer3 { animation: answer3 25s steps(1,end) infinite }
+@keyframes answer3 { 0% { opacity:0 } 48.7600% { opacity:1 } 59.5200%,100% { opacity:0 } }
+.task4 { animation: task4 25s steps(1,end) infinite }
+@keyframes task4 { 0% { opacity:0 } 60.3600% { opacity:1 } 79.5200%,100% { opacity:0 } }
+.activity4 { animation: activity4 25s steps(1,end) infinite }
+@keyframes activity4 { 0% { opacity:0 } 64.3600% { opacity:1 } 68.7600%,100% { opacity:0 } }
+.answer4 { animation: answer4 25s steps(1,end) infinite }
+@keyframes answer4 { 0% { opacity:0 } 68.7600% { opacity:1 } 79.5200%,100% { opacity:0 } }
+.task5 { animation: task5 25s steps(1,end) infinite }
+@keyframes task5 { 0% { opacity:0 } 80.3600% { opacity:1 } 99.5200%,100% { opacity:0 } }
+.activity5 { animation: activity5 25s steps(1,end) infinite }
+@keyframes activity5 { 0% { opacity:0 } 84.3600% { opacity:1 } 88.7600%,100% { opacity:0 } }
+.answer5 { animation: answer5 25s steps(1,end) infinite }
+@keyframes answer5 { 0% { opacity:0 } 88.7600% { opacity:1 } 99.5200%,100% { opacity:0 } }
+@media (prefers-reduced-motion: reduce) { svg * { animation:none !important } .task:not(.task1) { opacity:0 } .task1,.answer1 { opacity:1 } .activity1 { opacity:0 } }
 </style>
-<rect x="1" y="1" width="1168" height="271" rx="14" fill="#FBF5EE" stroke="#766353"/>
-<path d="M1 43H1169" stroke="#B6A99A"/>
-<circle cx="27" cy="23" r="5" fill="#A64D32"/>
-<text x="45" y="29" fill="#26201C" font-family="system-ui, sans-serif" font-size="16" font-weight="600">Claude Code · recorded Bash calls and stdout</text>
-<g font-family="Menlo, Consolas, monospace" font-size="16">
+<rect x="1" y="1" width="968" height="264" rx="12" fill="#171D26" stroke="#C6D9E7" stroke-opacity=".5"/>
+<path d="M1 43H969" stroke="#C6D9E7" stroke-opacity=".35"/>
+<circle cx="25" cy="22" r="5" fill="#89D6B0"/>
+<g font-family="system-ui, sans-serif" font-size="17">
+<text x="43" y="28" fill="#E9EDF3" font-size="16" font-weight="600">Claude Code · recorded developer requests</text>
 <g class="task task1">
-<text x="36" y="71" fill="#26201C" font-size="17" font-weight="600">1/5 · Find the asset lookup tool</text>
-<rect x="30" y="88" width="1110" height="65" rx="8" fill="#E9E0D4"/>
-<text x="45" y="112" fill="#5D4233" font-size="14" font-weight="600">Bash tool call · recorded input</text>
-<text class="command1_0" x="45" y="138" fill="#26201C" xml:space="preserve">uv run --project ../cocos-source/server --locked --no-dev cocos-mcp list get_asset_info</text>
-<text class="output1" x="36" y="177" fill="#536546" font-size="14" font-weight="600">stdout · recorded result</text>
-<text class="row1_0" x="36" y="202" fill="#26201C" xml:space="preserve">get_asset_info</text>
+<text x="104" y="73" fill="#C6D9E7" font-size="12" font-weight="600">YOU</text>
+<rect x="88" y="83" width="794" height="42" rx="8" fill="#293744"/>
+<text x="104" y="110" fill="#E9EDF3">What inputs should my frame-count tool expose?</text>
+<text x="50" y="71" fill="#C6D9E7" font-size="12">1/5</text>
+<g class="activity1" opacity="0">
+<circle cx="54" cy="170" r="4" fill="#89D6B0"/>
+<text x="68" y="175" fill="#C6D9E7" font-size="15">Checking the tool schema…</text>
+</g>
+<g class="answer1">
+<circle cx="53" cy="167" r="12" fill="#89D6B0"/>
+<path d="M47 167l4 4 7-8" fill="none" stroke="#171D26" stroke-width="2"/>
+<text x="77" y="172" fill="#C6D9E7" font-size="12" font-weight="600">OBSERVED RESULT</text>
+<rect x="36" y="184" width="884" height="42" rx="8" fill="#222B36"/>
+<text x="53" y="211" fill="#E9EDF3">The tool requires two integers: seconds and fps.</text>
+</g>
 </g>
 <g class="task task2" opacity="0">
-<text x="36" y="71" fill="#26201C" font-size="17" font-weight="600">2/5 · Read the scene tool schema</text>
-<rect x="30" y="88" width="1110" height="65" rx="8" fill="#E9E0D4"/>
-<text x="45" y="112" fill="#5D4233" font-size="14" font-weight="600">Bash tool call · recorded input</text>
-<text class="command2_0" x="45" y="138" fill="#26201C" xml:space="preserve">uv run --project ../cocos-source/server --locked --no-dev cocos-mcp describe get_scene_tree</text>
-<text class="output2" x="36" y="177" fill="#536546" font-size="14" font-weight="600">stdout · recorded result</text>
-<text class="row2_0" x="36" y="202" fill="#26201C" xml:space="preserve">get_scene_tree(depth:int=3, format:string=&quot;json&quot;, root_id:string=&quot;&quot;, max_nodes:int=1000, </text>
-<text class="row2_1" x="36" y="225" fill="#26201C" xml:space="preserve">  include_ids:bool=false) [RO]</text>
-<text class="row2_2" x="36" y="248" fill="#26201C" xml:space="preserve">Inspect the active scene hierarchy.</text>
+<text x="104" y="73" fill="#C6D9E7" font-size="12" font-weight="600">YOU</text>
+<rect x="88" y="83" width="794" height="42" rx="8" fill="#293744"/>
+<text x="104" y="110" fill="#E9EDF3">Does the frame-count tool handle these three test cases?</text>
+<text x="50" y="71" fill="#C6D9E7" font-size="12">2/5</text>
+<g class="activity2" opacity="0">
+<circle cx="54" cy="170" r="4" fill="#89D6B0"/>
+<text x="68" y="175" fill="#C6D9E7" font-size="15">Running three tool checks…</text>
+</g>
+<g class="answer2">
+<circle cx="53" cy="167" r="12" fill="#89D6B0"/>
+<path d="M47 167l4 4 7-8" fill="none" stroke="#171D26" stroke-width="2"/>
+<text x="77" y="172" fill="#C6D9E7" font-size="12" font-weight="600">OBSERVED RESULT</text>
+<rect x="36" y="184" width="884" height="62" rx="8" fill="#222B36"/>
+<text x="53" y="211" fill="#E9EDF3">All three checks passed. The tool returned 288, 120, and 0 frames for the three</text>
+<text x="53" y="233" fill="#E9EDF3">test cases.</text>
+</g>
 </g>
 <g class="task task3" opacity="0">
-<text x="36" y="71" fill="#26201C" font-size="17" font-weight="600">3/5 · Find the installed batch skill</text>
-<rect x="30" y="88" width="1110" height="65" rx="8" fill="#E9E0D4"/>
-<text x="45" y="112" fill="#5D4233" font-size="14" font-weight="600">Bash tool call · recorded input</text>
-<text class="command3_0" x="45" y="138" fill="#26201C" xml:space="preserve">uv run --project ../cocos-source/server --locked --no-dev cocos-mcp skills</text>
-<text class="output3" x="36" y="177" fill="#536546" font-size="14" font-weight="600">stdout · recorded result</text>
-<text class="row3_0" x="36" y="202" fill="#26201C" xml:space="preserve">cocos-batch Inspect and edit a Cocos Creator scene using execute_batch.</text>
+<text x="104" y="73" fill="#C6D9E7" font-size="12" font-weight="600">YOU</text>
+<rect x="88" y="83" width="794" height="42" rx="8" fill="#293744"/>
+<text x="104" y="110" fill="#E9EDF3">What happens if I pass “twelve” instead of a number?</text>
+<text x="50" y="71" fill="#C6D9E7" font-size="12">3/5</text>
+<g class="activity3" opacity="0">
+<circle cx="54" cy="170" r="4" fill="#89D6B0"/>
+<text x="68" y="175" fill="#C6D9E7" font-size="15">Testing invalid input…</text>
+</g>
+<g class="answer3">
+<circle cx="53" cy="167" r="12" fill="#89D6B0"/>
+<path d="M47 167l4 4 7-8" fill="none" stroke="#171D26" stroke-width="2"/>
+<text x="77" y="172" fill="#C6D9E7" font-size="12" font-weight="600">OBSERVED RESULT</text>
+<rect x="36" y="184" width="884" height="42" rx="8" fill="#222B36"/>
+<text x="53" y="211" fill="#E9EDF3">The tool rejected “twelve” as an invalid integer and returned no frame count.</text>
+</g>
 </g>
 <g class="task task4" opacity="0">
-<text x="36" y="71" fill="#26201C" font-size="17" font-weight="600">4/5 · Call the frame-count tool</text>
-<rect x="30" y="88" width="1110" height="88" rx="8" fill="#E9E0D4"/>
-<text x="45" y="112" fill="#5D4233" font-size="14" font-weight="600">Bash tool call · recorded input</text>
-<text class="command4_0" x="45" y="138" fill="#26201C" xml:space="preserve">uv run --project ../biome-mcp --no-dev python ../biome-mcp/docs/gallery-example.py tool --seconds 12 --fps</text>
-<text class="command4_1" x="45" y="161" fill="#26201C" xml:space="preserve">  24</text>
-<text class="output4" x="36" y="200" fill="#536546" font-size="14" font-weight="600">stdout · recorded result</text>
-<text class="row4_0" x="36" y="225" fill="#26201C" xml:space="preserve">Capture length: 288 frames</text>
+<text x="104" y="73" fill="#C6D9E7" font-size="12" font-weight="600">YOU</text>
+<rect x="88" y="83" width="794" height="42" rx="8" fill="#293744"/>
+<text x="104" y="110" fill="#E9EDF3">How many frames do I need for twelve seconds at 24 fps?</text>
+<text x="50" y="71" fill="#C6D9E7" font-size="12">4/5</text>
+<g class="activity4" opacity="0">
+<circle cx="54" cy="170" r="4" fill="#89D6B0"/>
+<text x="68" y="175" fill="#C6D9E7" font-size="15">Calling the frame-count tool…</text>
+</g>
+<g class="answer4">
+<circle cx="53" cy="167" r="12" fill="#89D6B0"/>
+<path d="M47 167l4 4 7-8" fill="none" stroke="#171D26" stroke-width="2"/>
+<text x="77" y="172" fill="#C6D9E7" font-size="12" font-weight="600">OBSERVED RESULT</text>
+<rect x="36" y="184" width="884" height="42" rx="8" fill="#222B36"/>
+<text x="53" y="211" fill="#E9EDF3">Twelve seconds at 24 fps needs 288 frames.</text>
+</g>
 </g>
 <g class="task task5" opacity="0">
-<text x="36" y="71" fill="#26201C" font-size="17" font-weight="600">5/5 · Execute a dependent batch</text>
-<rect x="30" y="88" width="1110" height="88" rx="8" fill="#E9E0D4"/>
-<text x="45" y="112" fill="#5D4233" font-size="14" font-weight="600">Bash tool call · recorded input</text>
-<text class="command5_0" x="45" y="138" fill="#26201C" xml:space="preserve">uv run --project ../biome-mcp --no-dev python ../biome-mcp/docs/gallery-example.py batch --seconds 12 --fps</text>
-<text class="command5_1" x="45" y="161" fill="#26201C" xml:space="preserve">  24 --kib-per-frame 128</text>
-<text class="output5" x="36" y="200" fill="#536546" font-size="14" font-weight="600">stdout · recorded result</text>
-<text class="row5_0" x="36" y="225" fill="#26201C" xml:space="preserve">Capture length: 288 frames</text>
-<text class="row5_1" x="36" y="248" fill="#26201C" xml:space="preserve">Estimated storage: 36,864 KiB</text>
+<text x="104" y="73" fill="#C6D9E7" font-size="12" font-weight="600">YOU</text>
+<rect x="88" y="83" width="794" height="42" rx="8" fill="#293744"/>
+<text x="104" y="110" fill="#E9EDF3">Estimate storage for that capture at 128 KiB per frame.</text>
+<text x="50" y="71" fill="#C6D9E7" font-size="12">5/5</text>
+<g class="activity5" opacity="0">
+<circle cx="54" cy="170" r="4" fill="#89D6B0"/>
+<text x="68" y="175" fill="#C6D9E7" font-size="15">Running the dependent batch…</text>
+</g>
+<g class="answer5">
+<circle cx="53" cy="167" r="12" fill="#89D6B0"/>
+<path d="M47 167l4 4 7-8" fill="none" stroke="#171D26" stroke-width="2"/>
+<text x="77" y="172" fill="#C6D9E7" font-size="12" font-weight="600">OBSERVED RESULT</text>
+<rect x="36" y="184" width="884" height="42" rx="8" fill="#222B36"/>
+<text x="53" y="211" fill="#E9EDF3">The batch passed the 288-frame result to the storage estimate: 36,864 KiB.</text>
+</g>
 </g>
 </g>
 </svg>
