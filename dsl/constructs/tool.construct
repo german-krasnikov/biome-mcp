@@ -13,8 +13,8 @@ CONSTRUCT TOOL VERSION 1 IR 1 SCOPE project
   ENSURE NOT (has_batchable AND has_batchable_after_blast) ELSE "BATCHABLE may appear at most once"
   EXAMPLES tool.examples
   DECLARE
-  TEMPLATE py_descriptor HEADER "\"\"\"Generated tool descriptors — DO NOT EDIT.\"\"\"\nfrom shlex import split as _split\nfrom biome_mcp.dsl.codegen import descriptor_default\nfrom biome_mcp.models.descriptor import CommandDescriptor, CommandEffect, ParamSpec\n" ESCAPE data
-    globals()["{name}".replace(".", "_").upper()] = CommandDescriptor(
+  TEMPLATE py_descriptor HEADER "\"\"\"Generated tool descriptors — DO NOT EDIT.\"\"\"\nfrom shlex import split as _split\nfrom biome_mcp.dsl.codegen import claim_descriptor_symbol, descriptor_default\nfrom biome_mcp.models.descriptor import CommandDescriptor, CommandEffect, ParamSpec\n\n_descriptor_symbols = {}\n" ESCAPE data
+    globals()[claim_descriptor_symbol("{name}", _descriptor_symbols)] = CommandDescriptor(
         name="{name}",
         namespace="{name}".split(".", 1)[0],
         summary=_split("{summary}")[0],

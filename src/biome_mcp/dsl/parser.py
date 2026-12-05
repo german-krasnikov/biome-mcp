@@ -35,6 +35,7 @@ _TYPES = {"str", "int", "float", "bool", "list"}
 def parse_tools(source: str) -> list[ToolDecl]:
     tools: list[ToolDecl] = []
     current: ToolDecl | None = None
+    param_names: set[str] = set()
 
     for lineno, raw in enumerate(source.splitlines(), 1):
         line = raw.strip()
@@ -46,6 +47,7 @@ def parse_tools(source: str) -> list[ToolDecl]:
                 msg = f"line {lineno}: nested TOOL (missing END?)"
                 raise SyntaxError(msg)
             current = _parse_tool_head(line, lineno)
+            param_names.clear()
             continue
 
         if line == "END":
@@ -57,7 +59,12 @@ def parse_tools(source: str) -> list[ToolDecl]:
             continue
 
         if line.startswith("PARAM ") and current is not None:
-            current.params.append(_parse_param(line, lineno))
+            param = _parse_param(line, lineno)
+            if param.name in param_names:
+                msg = f"line {lineno}: duplicate PARAM {param.name!r} in TOOL {current.name!r}"
+                raise SyntaxError(msg)
+            param_names.add(param.name)
+            current.params.append(param)
             continue
 
     if current is not None:

@@ -53,3 +53,16 @@ These declarations remain unchecked in the pinned toolchain's
 
 `schema-guard.data-contract` is checked as a standalone schema. The Python
 guard reports violations through `GuardResult`.
+
+## TOOL descriptors
+
+The `tool-contract` generation step executes rendered Python descriptors and
+verifies their exported symbols, TOOL names, and effects against authored
+expectations. It also checks schema parity with the SDK and runs the duplicate
+PARAM example against the SDK parser.
+
+Descriptor constants retain their existing uppercase names with dots
+replaced by underscores. If two TOOL names would produce the same constant,
+such as `scene.inspect` and `scene_inspect`, SDK code generation raises
+`ValueError` and the DSL-rendered Python raises the same error when executed.
+This is a Python target rule, not a restriction on TOOL names in the DSL.

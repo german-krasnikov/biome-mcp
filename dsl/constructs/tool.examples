@@ -3,7 +3,7 @@ EXAMPLE a read-only batchable tool with required and optional params
   SOURCE   PARAM path REQUIRED str "object path filter"
   SOURCE   PARAM depth int DEFAULT 3 "max tree depth"
   SOURCE END
-  EXPECT rendered.py_descriptor globals()["scene.inspect".replace(".", "_").upper()] = CommandDescriptor(
+  EXPECT rendered.py_descriptor globals()[claim_descriptor_symbol("scene.inspect", _descriptor_symbols)] = CommandDescriptor(
   EXPECT rendered.py_descriptor name="scene.inspect",
   EXPECT rendered.py_descriptor namespace="scene.inspect".split(".", 1)[0],
   EXPECT rendered.py_descriptor ParamSpec("path", str, required=True, description=_split("\"object path filter\"")[0]),
@@ -26,7 +26,7 @@ EXAMPLE a write tool with blast radius
   SOURCE   PARAM path REQUIRED str "object path"
   SOURCE   PARAM active REQUIRED bool "new active state"
   SOURCE END
-  EXPECT rendered.py_descriptor globals()["scene.set_active".replace(".", "_").upper()] = CommandDescriptor(
+  EXPECT rendered.py_descriptor globals()[claim_descriptor_symbol("scene.set_active", _descriptor_symbols)] = CommandDescriptor(
   EXPECT rendered.py_descriptor effect=CommandEffect("write"),
   EXPECT rendered.py_descriptor batchable=bool(""),
   EXPECT rendered.py_descriptor blast_radius=int("2"),

@@ -1,6 +1,8 @@
 """S2, S3, S6: codegen tests."""
 from __future__ import annotations
 
+import pytest
+
 from biome_mcp.dsl.codegen import (
     gen_batch_examples,
     gen_client_stubs_py,
@@ -10,6 +12,7 @@ from biome_mcp.dsl.codegen import (
     gen_schema_init,
 )
 from biome_mcp.dsl.parser import parse_tools
+from biome_mcp.models.descriptor import CommandDescriptor
 from biome_mcp.schema_registry import SchemaRegistry
 
 _SRC = """\
@@ -37,6 +40,35 @@ def test_s2_descriptors_required_param() -> None:
     assert "required=True" in out
     assert "required=False" in out
     assert "CommandEffect.READ" in out
+
+
+@pytest.mark.parametrize(("first", "second", "symbol"), [
+    ("scene.inspect", "scene_inspect", "SCENE_INSPECT"),
+    ("scene.inspect.detail", "scene_inspect.detail", "SCENE_INSPECT_DETAIL"),
+])
+def test_descriptor_codegen_rejects_python_symbol_collision(
+    first: str, second: str, symbol: str,
+) -> None:
+    tools = parse_tools(f'TOOL {first} "a" read\nEND\nTOOL {second} "b" write\nEND')
+    with pytest.raises(ValueError) as error:
+        gen_descriptors(tools)
+    assert symbol in str(error.value)
+    assert repr(first) in str(error.value)
+    assert repr(second) in str(error.value)
+
+
+def test_descriptor_codegen_preserves_every_noncolliding_name_and_effect() -> None:
+    namespace: dict = {}
+    exec(gen_descriptors(_tools()), namespace)  # noqa: S102
+    descriptors = {
+        symbol: (value.name, value.effect.value)
+        for symbol, value in namespace.items()
+        if isinstance(value, CommandDescriptor)
+    }
+    assert descriptors == {
+        "SCENE_INSPECT": ("scene.inspect", "read"),
+        "SCENE_SET_ACTIVE": ("scene.set_active", "write"),
+    }
 
 
 def test_s2_schema_required_list() -> None:

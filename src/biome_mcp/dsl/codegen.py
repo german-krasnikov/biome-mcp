@@ -19,21 +19,29 @@ _TS_TYPE = {
 }
 
 
-def _const_name(tool_name: str) -> str:
-    return tool_name.replace(".", "_").upper()
+def claim_descriptor_symbol(tool_name: str, seen: dict[str, str]) -> str:
+    """Reserve a legacy descriptor symbol without overwriting an earlier TOOL."""
+    symbol = tool_name.replace(".", "_").upper()
+    if symbol in seen:
+        msg = f"descriptor symbol {symbol} collides for TOOL {seen[symbol]!r} and {tool_name!r}"
+        raise ValueError(msg)
+    seen[symbol] = tool_name
+    return symbol
 
 
 def gen_descriptors(tools: list[ToolDecl]) -> str:
+    seen: dict[str, str] = {}
     lines = [
         '"""Generated tool descriptors — DO NOT EDIT."""',
         "from biome_mcp.models.descriptor import CommandDescriptor, CommandEffect, ParamSpec",
         "",
     ]
     for t in tools:
+        symbol = claim_descriptor_symbol(t.name, seen)
         ns = t.namespace
         params = ",\n        ".join(_descriptor_param(p) for p in t.params)
         effect = f"CommandEffect.{t.effect.upper()}"
-        lines.append(f"{_const_name(t.name)} = CommandDescriptor(")
+        lines.append(f"{symbol} = CommandDescriptor(")
         lines.append(f'    name="{t.name}",')
         lines.append(f'    namespace="{ns}",')
         lines.append(f"    summary={t.summary!r},")

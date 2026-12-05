@@ -67,6 +67,18 @@ def test_multi_tools() -> None:
     assert len(tools) == 2
 
 
+@pytest.mark.parametrize("second_type", ["str", "int"])
+def test_duplicate_param_names_are_rejected_within_a_tool(second_type: str) -> None:
+    src = f'TOOL inspect "Inspect" read\nPARAM value str\nPARAM value {second_type}\nEND'
+    with pytest.raises(SyntaxError, match=r"line 3:.*duplicate PARAM 'value'.*inspect"):
+        parse_tools(src)
+
+
+def test_parameter_names_are_scoped_to_each_tool() -> None:
+    tools = parse_tools(_MINIMAL + "\n" + _WRITE_BLAST)
+    assert [[p.name for p in t.params] for t in tools] == [["path", "depth"], ["path", "active"]]
+
+
 def test_nested_tool_raises() -> None:
     src = 'TOOL a "x" read\nTOOL b "y" read\nEND'
     with pytest.raises(SyntaxError, match="nested"):
