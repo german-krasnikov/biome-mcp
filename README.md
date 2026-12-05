@@ -64,3 +64,7 @@ uv run --extra dev python -m pytest -q
 ```
 
 The development extra includes the optional Code Mode client used by the integration tests. To change generated models or policies, follow the [DSL build instructions](dsl/README.md). For connected-engine benchmarks, see the [fixture and measurement guide](tests/README.live-engine-efficiency.md). The [architecture notes](AI/architecture.md) describe the adapter boundary, execution behavior and historical measurements.
+
+## License
+
+Licensed under the [MIT License](LICENSE).
