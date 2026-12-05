@@ -47,3 +47,27 @@ async def test_catalog_and_namespace_use_current_request_guides():
         missing = await client.get_prompt("namespace_guide", {"namespace": "Scene"})
         assert missing.messages[0].content.text.endswith("Available: none")
         assert (await client.read_resource("biome://catalog"))[0].text == "(empty catalog)"
+
+
+def test_skill_definition_can_be_loaded_without_fastmcp():
+    import subprocess
+    import sys
+
+    probe = """
+import sys
+from typing import get_type_hints
+from biome_mcp.mcp.skills import BatchSkill, DEFAULT_BATCH_SKILL
+assert isinstance(DEFAULT_BATCH_SKILL, BatchSkill)
+assert "fastmcp" not in sys.modules
+from biome_mcp.mcp import Context, ToolError
+from fastmcp import Context as FastMCPContext
+from fastmcp.exceptions import ToolError as FastMCPToolError
+assert Context is FastMCPContext and ToolError is FastMCPToolError
+from biome_mcp.mcp.skills import register_skills
+from fastmcp import FastMCP
+assert get_type_hints(register_skills)["server"] is FastMCP
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", probe], capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
