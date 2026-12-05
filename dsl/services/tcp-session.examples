@@ -1,31 +1,25 @@
-# TcpSession behavior examples.
+# TcpSession. Each connection supplies one frame or simulates a dropped reader.
 
 EXAMPLE context manager sets ContextVar
-  GIVEN host = "127.0.0.1", port = 9600
-  WHEN enter session
-  THEN get_active_session() is session
+  GIVEN {"connections": ["ok"], "actions": ["enter"]}
+  EXPECT {"active": "session", "active_during": [true]}
 
 EXAMPLE exit resets ContextVar
-  GIVEN active session
-  WHEN exit session
-  THEN get_active_session() is None
+  GIVEN {"connections": ["ok"], "actions": ["enter", "exit"]}
+  EXPECT {"active": null}
 
 EXAMPLE call succeeds on first attempt
-  GIVEN connected session
-  WHEN call(payload)
-  THEN returns response bytes
+  GIVEN {"connections": ["response"], "actions": ["enter", "call"]}
+  EXPECT {"response": "response", "connections": 1}
 
 EXAMPLE reconnect once on connection drop
-  GIVEN connected session, reader fails with ConnectionResetError
-  WHEN call(payload)
-  THEN reconnects, retries, returns response
+  GIVEN {"connections": [null, "response"], "actions": ["enter", "call"]}
+  EXPECT {"response": "response", "connections": 2}
 
 EXAMPLE double failure raises
-  GIVEN connected session, both attempts fail
-  WHEN call(payload)
-  THEN raises ConnectionError
+  GIVEN {"connections": [null, null], "actions": ["enter", "call"]}
+  EXPECT {"error": "ConnectionError", "connections": 2}
 
 EXAMPLE nested sessions restore outer
-  GIVEN outer session active
-  WHEN enter inner session, exit inner
-  THEN get_active_session() is outer
+  GIVEN {"connections": ["outer", "inner"], "actions": ["enter", "enter", "exit"]}
+  EXPECT {"active": "session", "active_during": [true, true]}

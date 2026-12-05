@@ -1,7 +1,8 @@
 DSL 1
 RECORD BatchMetrics
-  total_steps : int
-  ok_steps : int
-  failed_steps : int
-  skipped_steps : int
-  retried_steps : int
+  total_steps: int
+  ok_steps: int
+  failed_steps: int
+  skipped_steps: int
+  retried_steps: int
+END

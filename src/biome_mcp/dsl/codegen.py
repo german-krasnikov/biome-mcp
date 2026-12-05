@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import json as _json
+import math
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .parser import ParamDecl, ToolDecl
 
 _PY_TYPE = {"str": "str", "int": "int", "float": "float", "bool": "bool", "list": "list"}
-_JSON_TYPE = {
+JSON_TYPES = {
     "str": "string", "int": "integer", "float": "number",
     "bool": "boolean", "list": "array",
 }
@@ -57,14 +58,23 @@ def _descriptor_param(p: ParamDecl) -> str:
     return f"ParamSpec({', '.join(parts)})"
 
 
+def descriptor_default(param_type: str, value: str) -> str | int | float | bool:
+    """Convert a validated TOOL default to its descriptor value."""
+    if param_type == "int":
+        return int(value)
+    if param_type == "float":
+        return float(value)
+    if param_type == "bool":
+        return value.lower() in ("true", "yes")
+    return value
+
+
 def _coerce_default(p: ParamDecl) -> str:
-    if p.param_type == "int":
-        return p.default  # type: ignore[return-value]
-    if p.param_type == "float":
-        return p.default  # type: ignore[return-value]
-    if p.param_type == "bool":
-        return "True" if p.default.lower() in ("true", "yes") else "False"  # type: ignore[union-attr]
-    return f'"{p.default}"'
+    assert p.default is not None
+    value = descriptor_default(p.param_type, p.default)
+    if isinstance(value, float) and not math.isfinite(value):
+        return f"float({str(value)!r})"
+    return repr(value)
 
 
 def gen_schema_init(tools: list[ToolDecl]) -> str:
@@ -83,15 +93,16 @@ def gen_schema_init(tools: list[ToolDecl]) -> str:
         schema += f'"required": [{req_names}], '
         schema += '"additionalProperties": False'
         schema += "}"
-        lines.append(f"    registry.capture(\"{t.name}\", {schema}, {_json.dumps(t.summary)})")
+        summary = _json.dumps(t.summary, ensure_ascii=False)
+        lines.append(f"    registry.capture(\"{t.name}\", {schema}, {summary})")
     return "\n".join(lines) + "\n"
 
 
 def _json_properties(params: list[ParamDecl]) -> str:
     parts = []
     for p in params:
-        jtype = _JSON_TYPE[p.param_type]
-        desc_json = _json.dumps(p.description)
+        jtype = JSON_TYPES[p.param_type]
+        desc_json = _json.dumps(p.description, ensure_ascii=False)
         entry = f'"{p.name}": {{"type": "{jtype}", "description": {desc_json}}}'
         parts.append(entry)
     return "{" + ", ".join(parts) + "}"
@@ -191,8 +202,8 @@ def gen_help_text(tools: list[ToolDecl]) -> str:
         params = []
         for p in t.params:
             star = "*" if p.required else ""
-            default = f"={p.default}" if p.default else ""
-            jtype = _JSON_TYPE[p.param_type]
+            default = f"={p.default}" if p.default is not None else ""
+            jtype = JSON_TYPES[p.param_type]
             params.append(f"{p.name}{star}:{jtype}{default}")
         if params:
             lines.append("Params: " + " ".join(params))

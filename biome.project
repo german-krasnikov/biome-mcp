@@ -18,3 +18,5 @@ GENERATE parsed-arg data --contract {dir}/dsl/models/parsed-arg.data-contract --
 GENERATE port-entry data --contract {dir}/dsl/models/port-entry.data-contract --target py --out {dir}/src/biome_mcp/models/generated/port_entry.py
 GENERATE tool-info data --contract {dir}/dsl/models/tool-info.data-contract --target py --out {dir}/src/biome_mcp/models/generated/tool_info.py
 GENERATE module-surfaces script --exec python3 {dir}/dsl/generate_surfaces.py "{dir}/dsl/surfaces/*.module-surface"
+GENERATE runtime-dsl script --exec python3 {dir}/dsl/check_runtime.py
+GENERATE tool-contract script --exec python3 {dir}/dsl/verify_tool.py

@@ -1,36 +1,29 @@
-# CircuitBreaker behavior examples.
+# CircuitBreaker. Each input supplies public operations and optional clock settings.
 
 EXAMPLE closed breaker allows requests
-  GIVEN state = "closed", failures = 0, threshold = 3
-  WHEN allow_request
-  THEN result = true
+  GIVEN {"threshold": 3, "actions": ["allow_request"]}
+  EXPECT {"result": true}
 
 EXAMPLE failures below threshold stay closed
-  GIVEN state = "closed", failures = 1, threshold = 3
-  WHEN record_failure
-  THEN state = "closed", failures = 2
+  GIVEN {"threshold": 3, "actions": ["record_failure", "record_failure"]}
+  EXPECT {"state": "closed", "failures": 2}
 
 EXAMPLE failures at threshold opens breaker
-  GIVEN state = "closed", failures = 2, threshold = 3
-  WHEN record_failure
-  THEN state = "open"
+  GIVEN {"threshold": 3, "actions": ["record_failure", "record_failure", "record_failure"]}
+  EXPECT {"state": "open"}
 
 EXAMPLE open breaker rejects requests
-  GIVEN state = "open", opened_at = recent, cooldown = 60
-  WHEN allow_request
-  THEN result = false
+  GIVEN {"threshold": 1, "cooldown": 60, "elapsed": 0, "actions": ["record_failure", "allow_request"]}
+  EXPECT {"result": false}
 
 EXAMPLE open breaker after cooldown allows probe
-  GIVEN state = "open", opened_at = old, cooldown = 60
-  WHEN allow_request
-  THEN result = true, state = "half_open"
+  GIVEN {"threshold": 1, "cooldown": 60, "elapsed": 61, "actions": ["record_failure", "allow_request"]}
+  EXPECT {"result": true, "state": "half_open"}
 
 EXAMPLE success resets to closed
-  GIVEN state = "half_open", failures = 3
-  WHEN record_success
-  THEN state = "closed", failures = 0
+  GIVEN {"threshold": 1, "cooldown": 1, "elapsed": 2, "actions": ["record_failure", "allow_request", "record_success"]}
+  EXPECT {"state": "closed", "failures": 0}
 
 EXAMPLE reset clears all state
-  GIVEN state = "open", failures = 5
-  WHEN reset
-  THEN state = "closed", failures = 0
+  GIVEN {"threshold": 1, "actions": ["record_failure", "record_failure", "reset"]}
+  EXPECT {"state": "closed", "failures": 0}

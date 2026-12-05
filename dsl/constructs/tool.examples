@@ -3,42 +3,103 @@ EXAMPLE a read-only batchable tool with required and optional params
   SOURCE   PARAM path REQUIRED str "object path filter"
   SOURCE   PARAM depth int DEFAULT 3 "max tree depth"
   SOURCE END
-  EXPECT rendered.py_descriptor SCENE_INSPECT = CommandDescriptor(
+  EXPECT rendered.py_descriptor globals()["scene.inspect".replace(".", "_").upper()] = CommandDescriptor(
   EXPECT rendered.py_descriptor name="scene.inspect",
-  EXPECT rendered.py_descriptor namespace="scene",
-  EXPECT rendered.py_descriptor ParamSpec("path", str, required=True
-  EXPECT rendered.py_descriptor ParamSpec("depth", int, required=False, default=3
-  EXPECT rendered.py_descriptor effect=CommandEffect.READ,
-  EXPECT rendered.py_descriptor batchable=True,
-  EXPECT rendered.py_schema registry.capture("scene.inspect"
-  EXPECT rendered.py_schema "required": ["path"]
+  EXPECT rendered.py_descriptor namespace="scene.inspect".split(".", 1)[0],
+  EXPECT rendered.py_descriptor ParamSpec("path", str, required=True, description=_split("\"object path filter\"")[0]),
+  EXPECT rendered.py_descriptor ParamSpec("depth", int, required=False, default=descriptor_default("int", _split("3")[0]), description=_split("\"max tree depth\"")[0]),
+  EXPECT rendered.py_descriptor effect=CommandEffect("read"),
+  EXPECT rendered.py_descriptor batchable=bool("BATCHABLE"),
+  EXPECT rendered.py_descriptor blast_radius=int("0"),
+  EXPECT rendered.py_schema registry.capture("scene.inspect", {
+  EXPECT rendered.py_schema "required": [
+  EXPECT rendered.py_schema "path",
+  EXPECT unrendered.py_schema "depth",
+  EXPECT rendered.py_schema "additionalProperties": False,
   EXPECT rendered.help == scene.inspect ==
-  EXPECT rendered.help Params: path*:str depth:int=3
+  EXPECT rendered.help Inspect scene hierarchy
+  EXPECT rendered.help path*:string
+  EXPECT rendered.help depth:integer=3
 
 EXAMPLE a write tool with blast radius
   SOURCE TOOL scene.set_active "Activate object" write BLAST 2
   SOURCE   PARAM path REQUIRED str "object path"
   SOURCE   PARAM active REQUIRED bool "new active state"
   SOURCE END
-  EXPECT rendered.py_descriptor SCENE_SET_ACTIVE = CommandDescriptor(
-  EXPECT rendered.py_descriptor effect=CommandEffect.WRITE,
-  EXPECT rendered.py_descriptor batchable=False,
-  EXPECT rendered.py_descriptor blast_radius=2,
-  EXPECT rendered.help [WRITE]
+  EXPECT rendered.py_descriptor globals()["scene.set_active".replace(".", "_").upper()] = CommandDescriptor(
+  EXPECT rendered.py_descriptor effect=CommandEffect("write"),
+  EXPECT rendered.py_descriptor batchable=bool(""),
+  EXPECT rendered.py_descriptor blast_radius=int("2"),
+  EXPECT rendered.py_schema "active",
+  EXPECT rendered.help Activate object [WRITE]
+  EXPECT rendered.help active*:boolean
+
+EXAMPLE idempotent write with typed defaults and quoted text
+  SOURCE TOOL configure "Set a \"named\" preset" idempotent_write BATCHABLE BLAST 1
+  SOURCE   PARAM title str DEFAULT "preset name" "Preset title"
+  SOURCE   PARAM alpha float DEFAULT 0.5 "Opacity"
+  SOURCE   PARAM active bool DEFAULT yes "Active"
+  SOURCE   PARAM tags list "Tags"
+  SOURCE END
+  EXPECT rendered.py_descriptor summary=_split("\"Set a \\\"named\\\" preset\"")[0],
+  EXPECT rendered.py_descriptor ParamSpec("title", str, required=False, default=descriptor_default("str", _split("\"preset name\"")[0]), description=_split("\"Preset title\"")[0]),
+  EXPECT rendered.py_descriptor ParamSpec("alpha", float, required=False, default=descriptor_default("float", _split("0.5")[0]), description=_split("\"Opacity\"")[0]),
+  EXPECT rendered.py_descriptor ParamSpec("active", bool, required=False, default=descriptor_default("bool", _split("yes")[0]), description=_split("\"Active\"")[0]),
+  EXPECT rendered.py_descriptor ParamSpec("tags", list, required=False, description=_split("\"Tags\"")[0]),
+  EXPECT rendered.py_descriptor effect=CommandEffect("idempotent_write"),
+  EXPECT rendered.help Set a \"named\" preset [IDEMPOTENT_WRITE]
+  EXPECT rendered.help tags:array
 
 EXAMPLE nested TOOL without END is an error
   SOURCE TOOL a "x" read
   SOURCE TOOL b "y" read
   SOURCE END
-  EXPECT diagnostic DECLARE_SYNTAX at 2:1
+  EXPECT diagnostic DECLARE_UNKNOWN_KEYWORD at 2:1
 
 EXAMPLE unknown effect is an error
   SOURCE TOOL a "x" destroy
   SOURCE END
-  EXPECT diagnostic DECLARE_SYNTAX at 1:1
+  EXPECT diagnostic DECLARE_SYNTAX at 1:12
 
 EXAMPLE PARAM without type is an error
   SOURCE TOOL a "x" read
   SOURCE   PARAM p REQUIRED
   SOURCE END
-  EXPECT diagnostic DECLARE_SYNTAX at 2:3
+  EXPECT diagnostic DECLARE_SYNTAX at 2:11
+
+EXAMPLE a default must match the declared type
+  SOURCE TOOL a "x" read
+  SOURCE   PARAM depth int DEFAULT wide "Depth"
+  SOURCE END
+  EXPECT diagnostic DECLARE_SYNTAX at 2:27
+
+EXAMPLE list defaults are unsupported
+  SOURCE TOOL a "x" read
+  SOURCE   PARAM tags list DEFAULT empty "Tags"
+  SOURCE END
+  EXPECT diagnostic DECLARE_SYNTAX at 2:19
+
+EXAMPLE duplicate parameter names in one tool are rejected across types
+  SOURCE TOOL a "x" read
+  SOURCE   PARAM value str "Value"
+  SOURCE   PARAM value int "Count"
+  SOURCE END
+  EXPECT diagnostic DECLARE_DUPLICATE at 3:9
+
+EXAMPLE quoted escapes, reordered flags, and an omitted description
+  SOURCE TOOL health "Check\rstatus\u0000 🚀" read BLAST +2 BATCHABLE
+  SOURCE   PARAM retries int DEFAULT "02"
+  SOURCE   PARAM marker str DEFAULT "\u0000"
+  SOURCE END
+  EXPECT rendered.py_descriptor summary=_split("\"Check\\rstatus\\u0000 🚀\"")[0],
+  EXPECT rendered.py_descriptor blast_radius=int("+2"),
+  EXPECT rendered.py_descriptor batchable=bool("BATCHABLE"),
+  EXPECT rendered.py_descriptor ParamSpec("retries", int, required=False, default=descriptor_default("int", _split("\"02\"")[0])),
+  EXPECT rendered.py_schema "retries": {"type": JSON_TYPES["int"], "description": ""},
+  EXPECT rendered.help Check\rstatus\u0000 🚀
+
+EXAMPLE unfinished bare string escape is an error
+  SOURCE TOOL a "x" read
+  SOURCE   PARAM value str DEFAULT nope\
+  SOURCE END
+  EXPECT diagnostic DECLARE_SYNTAX at 2:27

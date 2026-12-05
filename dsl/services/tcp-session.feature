@@ -16,5 +16,5 @@ FEATURE tcpSession USES service
   DECISION is_connected
 
   SHOW host, port
-  EXAMPLES tcpSession.examples
+  EXAMPLES tcp-session.examples
 END

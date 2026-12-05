@@ -19,5 +19,5 @@ FEATURE circuitBreaker USES service
   DECISION is_open
 
   SHOW state, failures, threshold, cooldown, opened_at
-  EXAMPLES circuitBreaker.examples
+  EXAMPLES circuit-breaker.examples
 END

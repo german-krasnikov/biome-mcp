@@ -164,6 +164,31 @@ def test_descriptors_importable(tmp_path) -> None:
     assert compiled is not None
 
 
+def test_descriptor_defaults_preserve_validated_types() -> None:
+    src = r'''
+TOOL preferences "Configure preferences" write
+  PARAM label str DEFAULT "A \"quoted\" value" "Label"
+  PARAM empty str DEFAULT "" "Empty label"
+  PARAM depth int DEFAULT 003 "Depth"
+  PARAM ratio float DEFAULT 3 "Ratio"
+  PARAM enabled bool DEFAULT YES "Enabled"
+END
+'''
+    tools = parse_tools(src)
+    namespace: dict = {}
+    exec(gen_descriptors(tools), namespace)  # noqa: S102
+    params = namespace["PREFERENCES"].params
+    defaults = [(type(param.default), param.default) for param in params]
+    assert defaults == [
+        (str, 'A "quoted" value'),
+        (str, ""),
+        (int, 3),
+        (float, 3.0),
+        (bool, True),
+    ]
+    assert "empty:string=" in gen_help_text(tools)
+
+
 def test_schema_init_callable(tmp_path) -> None:
     """Generated schema init can be exec'd with a registry."""
     tools = _tools()

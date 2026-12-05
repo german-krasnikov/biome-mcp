@@ -1,46 +1,59 @@
-# TOOL construct: one .biome file per consumer declares tools.
-# biome-dsl toolchain generates Python (descriptors, schema, help).
-# Python-based codegen in src/biome_mcp/dsl/ also reads this format.
-SURFACE tools CONSTRUCTS TOOL
+# TOOL declarations can be rendered by biome-dsl or read by the Python SDK.
+# Keep quoted tokens intact until Python decodes them. The generic renderer does
+# not escape every control character of already decoded text.
+SURFACE tools CODES DECLARE CONSTRUCTS TOOL
 
 CONSTRUCT TOOL VERSION 1 IR 1 SCOPE project
-  HEAD TOOL <name:match([a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*) UNIQUE>
-            <summary:string>
-            <effect:enum(read|write|idempotent_write)>
-            [BATCHABLE] [BLAST <blast:int>]
-  ITEM PARAM <pname:match([a-z][a-z0-9_]*) UNIQUE>
-             [REQUIRED] <ptype:enum(str|int|float|bool|list)>
-             [DEFAULT <default:match([^\s"]+)>]
-             <description:string>
+  HEAD TOOL <name:match([a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*) UNIQUE> <summary:match("(?<summary_text>(?:[^"\\\x00-\x1f]|\\[^\x00-\x1f])*)"|'(?<single_summary_text>[^'\x00-\x1f]*)')> <effect:enum(read|write|idempotent_write)> [<batchable:enum(BATCHABLE)>] [BLAST <blast:match([+-]?\d(?:_?\d)*)> [<batchable_after_blast:enum(BATCHABLE)>]]
+  ITEM PARAM <pname:match([a-z][a-z0-9_]*) UNIQUE> [<required:enum(REQUIRED)>] <ptype:enum(str)> [DEFAULT <default:match("(?:[^"\\\x00-\x1f]|\\[^\x00-\x1f])*"|'[^'\x00-\x1f]*'|(?:[^\s"'\\\x00-\x1f]|\\[^\s"'\x00-\x1f])+)>] [<description:match("(?:[^"\\\x00-\x1f]|\\[^\x00-\x1f])*"|'[^'\x00-\x1f]*')>]
+  ITEM PARAM <pname:match([a-z][a-z0-9_]*) UNIQUE> [<required:enum(REQUIRED)>] <ptype:enum(int)> [DEFAULT <default:match((["']?)([+-]?\d(?:_?\d)*)\1)>] [<description:match("(?:[^"\\\x00-\x1f]|\\[^\x00-\x1f])*"|'[^'\x00-\x1f]*')>]
+  ITEM PARAM <pname:match([a-z][a-z0-9_]*) UNIQUE> [<required:enum(REQUIRED)>] <ptype:enum(float)> [DEFAULT <default:match((["']?)([+-]?(?:(?:\d(?:_?\d)*(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?|[iI][nN][fF](?:[iI][nN][iI][tT][yY])?|[nN][aA][nN]))\1)>] [<description:match("(?:[^"\\\x00-\x1f]|\\[^\x00-\x1f])*"|'[^'\x00-\x1f]*')>]
+  ITEM PARAM <pname:match([a-z][a-z0-9_]*) UNIQUE> [<required:enum(REQUIRED)>] <ptype:enum(bool)> [DEFAULT <default:match((["']?)([tT][rR][uU][eE]|[fF][aA][lL][sS][eE]|[yY][eE][sS]|[nN][oO])\1)>] [<description:match("(?:[^"\\\x00-\x1f]|\\[^\x00-\x1f])*"|'[^'\x00-\x1f]*')>]
+  ITEM PARAM <pname:match([a-z][a-z0-9_]*) UNIQUE> [<required:enum(REQUIRED)>] <ptype:enum(list)> [<description:match("(?:[^"\\\x00-\x1f]|\\[^\x00-\x1f])*"|'[^'\x00-\x1f]*')>]
+  ENSURE NOT (has_batchable AND has_batchable_after_blast) ELSE "BATCHABLE may appear at most once"
   EXAMPLES tool.examples
   DECLARE
-  TEMPLATE py_descriptor HEADER "\"\"\"Generated tool descriptors — DO NOT EDIT.\"\"\"\nfrom biome_mcp.models.descriptor import CommandDescriptor, CommandEffect, ParamSpec\n" ESCAPE py
-    {name:upper_snake} = CommandDescriptor(
+  TEMPLATE py_descriptor HEADER "\"\"\"Generated tool descriptors — DO NOT EDIT.\"\"\"\nfrom shlex import split as _split\nfrom biome_mcp.dsl.codegen import descriptor_default\nfrom biome_mcp.models.descriptor import CommandDescriptor, CommandEffect, ParamSpec\n" ESCAPE data
+    globals()["{name}".replace(".", "_").upper()] = CommandDescriptor(
         name="{name}",
-        namespace="{name:prefix_dot}",
-        summary="{summary}",
+        namespace="{name}".split(".", 1)[0],
+        summary=_split("{summary}")[0],
         params=(
-    EACH PARAM
-            ParamSpec("{pname}", {ptype:py_type}, required={required:py_bool}{?default:, default={default:py_coerce}}, description="{description}"),
-    END
+      EACH PARAM
+            ParamSpec("{pname}", {ptype}, required={?required:True}{!required:False}{?default:, default=descriptor_default("{ptype}", _split("{default}")[0])}{?description:, description=_split("{description}")[0]}),
+      END
         ),
-        effect=CommandEffect.{effect:upper},
-        batchable={batchable:py_bool},
-        blast_radius={blast:default(0)},
+        effect=CommandEffect("{effect}"),
+        batchable=bool("{batchable}{batchable_after_blast}"),
+        blast_radius=int("{blast|0}"),
     )
   END
-  TEMPLATE py_schema HEADER "\"\"\"Generated schema registry init — DO NOT EDIT.\"\"\"\n\n\ndef init(registry):" ESCAPE py
-        registry.capture("{name}", {"type": "object", "properties": {
-    EACH PARAM
-            "{pname}": {"type": "{ptype:json_type}", "description": "{description}"},
-    END
-        }, "required": [{required_names}], "additionalProperties": False}, "{summary}")
+  TEMPLATE py_schema HEADER "\"\"\"Generated schema registry init — DO NOT EDIT.\"\"\"\nfrom shlex import split as _split\nfrom biome_mcp.dsl.codegen import JSON_TYPES\n\n\ndef init(registry):" ESCAPE data
+        registry.capture("{name}", {
+            "type": "object",
+            "properties": {
+      EACH PARAM
+                "{pname}": {"type": JSON_TYPES["{ptype}"], "description": {?description:_split("{description}")[0]}{!description:""}},
+      END
+            },
+            "required": [
+      EACH PARAM WHERE required
+                "{pname}",
+      END
+            ],
+            "additionalProperties": False,
+        }, _split("{summary}")[0])
   END
-  TEMPLATE help ESCAPE none
+  TEMPLATE help
     == {name} ==
-    {summary}{?effect_tag: [{effect:upper}]}
-    EACH PARAM
-    {pname}{required:star}:{ptype}{?default:={default}}
+    EACH summary
+    {summary_text}{single_summary_text}{?effect=write:  [WRITE]}{?effect=idempotent_write:  [IDEMPOTENT_WRITE]}
+    END
+    IF ANY PARAM
+    Params:
+      EACH PARAM
+      {pname}{?required:*}:{?ptype=str:string}{?ptype=int:integer}{?ptype=float:number}{?ptype=bool:boolean}{?ptype=list:array}{?default:={default}}
+      END
     END
   END
 END
