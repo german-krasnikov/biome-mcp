@@ -319,3 +319,28 @@ def test_cli_child_pages_use_registered_cursor_despite_stale_catalog(live, monke
     monkeypatch.setattr(sys, "argv", [*command, "--if-none-match", response["etag"]])
     assert engine_cli(lambda *_: server, lambda: bridge, server.catalog) == 0
     assert json.loads(capsys.readouterr().out) == {"not_modified": True, "etag": response["etag"]}
+
+
+@pytest.mark.asyncio
+async def test_scene_child_page_retains_cursor_and_uses_native_json_for_projection():
+    catalog = {
+        "get_scene_tree": {"effect": "RO", "category": "SCENE", "summary": "Tree", "args": {}}
+    }
+    server = AgentMCP("paged-scene", catalog=catalog, compact=True)
+
+    @server.tool(output_schema=None)
+    def get_scene_tree(format: str = "legacy", children_only: bool = False) -> ToolResult:
+        assert format == "json" and children_only
+        return ToolResult(content="children", structured_content={
+            "nodes": [{"id": "a"}, {"id": "b"}], "truncated": True, "next_cursor": "page2",
+        })
+
+    for output in ("json", "text"):
+        page = await server.invoke("get_scene_tree", {"children_only": True}, write=False,
+                                   output=output, fields=["nodes"], limit=1)
+        content = page.content[0].text
+        if output == "json":
+            assert json.loads(content) == {"nodes": [{"id": "a"}, {"id": "b"}],
+                                           "truncated": True, "next_cursor": "page2"}
+        else:
+            assert 'cursor="page2"' in content and '\nb' in content

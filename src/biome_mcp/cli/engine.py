@@ -108,7 +108,9 @@ def engine_cli(
                         "--children reads only direct children and cannot use --depth"
                     )
                 read_limit = options.limit if options.limit is not None else 50
-                if children and not world:
+                tool = "get_world_tree" if world else "get_scene_tree"
+                supported = await server.tool_arguments(tool)
+                if children and not world and "children_only" not in supported:
                     tool = "get_node_children"
                     supported = await server.tool_arguments(tool)
                     if "cursor" not in supported:
@@ -131,8 +133,6 @@ def engine_cli(
                             raise ValueError(f"{flag} is not supported by {tool}")
                         args["include_ids"] = options.ids
                 else:
-                    tool = "get_world_tree" if world else "get_scene_tree"
-                    supported = await server.tool_arguments(tool)
                     args = {}
                     for flag, name, value in (
                         ("--root", "root_id", options.root),

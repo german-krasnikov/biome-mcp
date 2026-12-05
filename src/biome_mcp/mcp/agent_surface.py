@@ -39,7 +39,7 @@ _TREE_TOOLS = frozenset({"get_scene_tree", "get_world_tree"})
 _TEXT_BYTE_LIMIT = 16000
 
 
-def _tree_status(limits: dict, tool: str = "", child_arg: str = "") -> str:
+def _tree_status(limits: dict, inline_pages: bool = False, child_arg: str = "") -> str:
     reasons = ", ".join(limits["reasons"])
     root_ids = limits["resume_roots"]
     roots = ", ".join(json_line(root) for root in root_ids[:4])
@@ -53,7 +53,7 @@ def _tree_status(limits: dict, tool: str = "", child_arg: str = "") -> str:
     if "depth" in limits["reasons"]:
         next_read += ". Increase depth to expand that branch"
     if "max_nodes" in limits["reasons"] or limits.get("resume_roots_truncated"):
-        if tool == "get_world_tree":
+        if inline_pages:
             next_read += ". Page siblings with children_only=true and a bounded max_nodes"
         elif child_arg:
             next_read += f". Page siblings with get_node_children({child_arg}=ID, page_size=50)"
@@ -205,6 +205,8 @@ class AgentMCP(CompactMCP):
             raise ToolError("limit must be 1..1000")
         arguments = dict(args)
         tree_args = await self.tool_arguments(tool) if tool in _TREE_TOOLS else {}
+        if "format" in tree_args and (output == "json" or fields):
+            arguments.setdefault("format", "json")
         if tool in _TREE_TOOLS and output == "text":
             _add_tree_defaults(arguments, tree_args, limit, projected=bool(fields))
         child_args = await self.tool_arguments(tool) if tool == "get_node_children" else {}
@@ -254,9 +256,8 @@ class AgentMCP(CompactMCP):
         limits = (
             data.get("tree_limits") if tool in _TREE_TOOLS and isinstance(data, dict) else None
         )
-        paged_children = child_list or (
-            tool == "get_world_tree" and arguments.get("children_only")
-        )
+        inline_pages = "children_only" in tree_args
+        paged_children = child_list or (inline_pages and arguments.get("children_only"))
         cursor = data.get("next_cursor") if paged_children and isinstance(data, dict) else None
         if fields:
             if not isinstance(data, dict):
@@ -281,13 +282,13 @@ class AgentMCP(CompactMCP):
                 ),
                 "",
             )
-            prefix = _tree_status(limits, tool, child_arg) + "\n"
+            prefix = _tree_status(limits, inline_pages, child_arg) + "\n"
             data = {key: value for key, value in data.items() if key != "tree_limits"}
         if output == "text" and cursor:
             prefix = f"… more children. cursor={json_line(cursor)}\n"
             data = {key: value for key, value in data.items() if key != "next_cursor"}
         render_limit = limit
-        if child_list and output == "text":
+        if paged_children and output == "text" and isinstance(fingerprint_data, dict):
             child_rows = fingerprint_data.get("nodes", [])
             render_limit = max(limit, len(child_rows))
         elif (
