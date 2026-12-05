@@ -30,3 +30,6 @@ uv.lock
 # csharp/Biome.MCP/*.g.cs
 .claude
 CLAUDE.md
+
+# Local documentation build
+/site/

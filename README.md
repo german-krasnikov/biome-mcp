@@ -1,5 +1,7 @@
 # biome-mcp
 
+[Documentation](https://german-krasnikov.github.io/biome-mcp/)
+
 A Python framework for developers building local Model Context Protocol (MCP) servers and command-line tools. Use it to expose typed tools, validate calls, return compact results, and run related commands in batches. Each application supplies its own tools and connection to the browser or editor.
 
 ## Try a tool in process

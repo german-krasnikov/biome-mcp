@@ -1,0 +1,11 @@
+site_name: Biome MCP
+site_url: https://german-krasnikov.github.io/biome-mcp/
+repo_url: https://github.com/german-krasnikov/biome-mcp
+edit_uri: edit/master/docs/
+theme:
+  name: readthedocs
+  locale: en
+nav:
+  - Overview: index.md
+  - Tool surfaces: tool-surfaces.md
+  - Development: development.md
