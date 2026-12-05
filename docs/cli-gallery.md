@@ -22,6 +22,8 @@ Use Git, Python 3.11 or later and [uv](https://docs.astral.sh/uv/). Run the firs
 cd biome-cocos-mcp</code></pre>
 </details>
 
+The Cocos adapter’s CLI does not expose a `shell` subcommand. Task 4 demonstrates the framework’s REPL through a separate local Python example.
+
 ## 1. Find the asset lookup tool
 
 Locate a command before supplying an asset selector.
@@ -58,16 +60,31 @@ Discover the local operation instructions without starting an MCP server.
 
 The last two tasks use the project library directly. Run them from your checkout of this repository, using the checked-in [example script](gallery-example.py).
 
-## 4. Call a frame-count tool
+## 4. Run a tool in the example shell
 
-From your Biome MCP checkout, use FastMCP to call the local example server. The registered tool computes the number of frames in a twelve-second capture at 24 frames per second.
+Launch a small CLI built with the framework’s `BiomeCLI` and `MCPToolProvider`. It uses the library’s REPL and a local FastMCP tool. This is the checked-in Python example, not a command installed by the library or provided by `cocos-mcp`. Run it in an interactive terminal with Python’s `readline` module available.
 
 <details>
 <summary>Command and recorded output</summary>
-<pre><code>uv run --no-dev python docs/gallery-example.py tool --seconds 12 --fps 24</code></pre>
-<pre><code>Capture length: 288 frames</code></pre>
+<pre><code>uv run --no-dev python docs/gallery-example.py shell</code></pre>
+<pre><code>Interactive shell. Type &#x27;help&#x27; for commands, Ctrl-D to exit.
+capture&gt; help
+Usage: capture &lt;command|tool&gt; [args]
+
+Commands:
+  help       Show this help or help for a command
+  list       List available tools
+  describe   Show tool schema and parameters
+  call       Call a tool (shortcut: &lt;tool&gt; [key=value ...])
+  batch      Execute batch DSL
+  shell      Interactive REPL with tab-completion
+  serve      Start MCP stdio server
+capture&gt; frame_count seconds=12 fps=24
+288
+capture&gt; exit</code></pre>
 </details>
 
+The example exits to your ordinary terminal when you type `exit` or press Ctrl+D. The terminal reel abbreviates the help menu and runs `clear` only after returning to the terminal.
 
 ## 5. Execute a dependent batch
 

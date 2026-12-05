@@ -1,71 +1,91 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="239" viewBox="0 0 1200 239" role="img" aria-labelledby="reel-title reel-desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="315" viewBox="0 0 1200 315" role="img" aria-labelledby="reel-title reel-desc">
 <title id="reel-title">Biome MCP · Cocos discovery and local library calls</title>
-<desc id="reel-desc">Five recorded commands type character by character, reveal stdout, pause two seconds, then clear before repeating. The gallery contains full static transcripts.</desc>
+<desc id="reel-desc">Five recorded tasks type character by character and reveal stdout. Task four uses the example’s interactive shell and exits before clearing the terminal. The gallery contains full static transcripts.</desc>
 <style>
-    .task1 { animation: task1 30.000s steps(1,end) infinite }
-    @keyframes task1 { 0% { opacity:0 } 0.933333% { opacity:1 } 19.466667%,100% { opacity:0 } }
-    .cmd1 { animation: cmd1 30.000s linear infinite }
-    @keyframes cmd1 { 0% { clip-path:inset(0px 710px 0px 0px) } 0.933333% { clip-path:inset(0px 710px 0px 0px); animation-timing-function:steps(71,end) } 10.400000%,100% { clip-path:inset(0px) } }
-    .row1_0 { animation: row1_0 30.000s steps(1,end) infinite }
-    @keyframes row1_0 { 0% { opacity:0 } 11.266667% { opacity:1 } 19.466667%,100% { opacity:0 } }
-    .clearprompt1 { animation: clearprompt1 30.000s steps(1,end) infinite }
-    @keyframes clearprompt1 { 0% { opacity:0 } 18.200000% { opacity:1 } 19.466667%,100% { opacity:0 } }
-    .clear1 { animation: clear1 30.000s linear infinite }
-    @keyframes clear1 { 0% { clip-path:inset(0px 50px 0px 0px) } 18.200000% { clip-path:inset(0px 50px 0px 0px); animation-timing-function:steps(5,end) } 18.833333%,100% { clip-path:inset(0px) } }
-    .task2 { animation: task2 30.000s steps(1,end) infinite }
-    @keyframes task2 { 0% { opacity:0 } 20.000000% { opacity:1 } 40.133333%,100% { opacity:0 } }
-    .cmd2 { animation: cmd2 30.000s linear infinite }
-    @keyframes cmd2 { 0% { clip-path:inset(0px 750px 0px 0px) } 20.000000% { clip-path:inset(0px 750px 0px 0px); animation-timing-function:steps(75,end) } 30.000000%,100% { clip-path:inset(0px) } }
-    .row2_0 { animation: row2_0 30.000s steps(1,end) infinite }
-    @keyframes row2_0 { 0% { opacity:0 } 30.866667% { opacity:1 } 40.133333%,100% { opacity:0 } }
-    .row2_1 { animation: row2_1 30.000s steps(1,end) infinite }
-    @keyframes row2_1 { 0% { opacity:0 } 31.400000% { opacity:1 } 40.133333%,100% { opacity:0 } }
-    .row2_2 { animation: row2_2 30.000s steps(1,end) infinite }
-    @keyframes row2_2 { 0% { opacity:0 } 31.933333% { opacity:1 } 40.133333%,100% { opacity:0 } }
-    .clearprompt2 { animation: clearprompt2 30.000s steps(1,end) infinite }
-    @keyframes clearprompt2 { 0% { opacity:0 } 38.866667% { opacity:1 } 40.133333%,100% { opacity:0 } }
-    .clear2 { animation: clear2 30.000s linear infinite }
-    @keyframes clear2 { 0% { clip-path:inset(0px 50px 0px 0px) } 38.866667% { clip-path:inset(0px 50px 0px 0px); animation-timing-function:steps(5,end) } 39.500000%,100% { clip-path:inset(0px) } }
-    .task3 { animation: task3 30.000s steps(1,end) infinite }
-    @keyframes task3 { 0% { opacity:0 } 40.666667% { opacity:1 } 57.466667%,100% { opacity:0 } }
-    .cmd3 { animation: cmd3 30.000s linear infinite }
-    @keyframes cmd3 { 0% { clip-path:inset(0px 580px 0px 0px) } 40.666667% { clip-path:inset(0px 580px 0px 0px); animation-timing-function:steps(58,end) } 48.400000%,100% { clip-path:inset(0px) } }
-    .row3_0 { animation: row3_0 30.000s steps(1,end) infinite }
-    @keyframes row3_0 { 0% { opacity:0 } 49.266667% { opacity:1 } 57.466667%,100% { opacity:0 } }
-    .clearprompt3 { animation: clearprompt3 30.000s steps(1,end) infinite }
-    @keyframes clearprompt3 { 0% { opacity:0 } 56.200000% { opacity:1 } 57.466667%,100% { opacity:0 } }
-    .clear3 { animation: clear3 30.000s linear infinite }
-    @keyframes clear3 { 0% { clip-path:inset(0px 50px 0px 0px) } 56.200000% { clip-path:inset(0px 50px 0px 0px); animation-timing-function:steps(5,end) } 56.833333%,100% { clip-path:inset(0px) } }
-    .task4 { animation: task4 30.000s steps(1,end) infinite }
-    @keyframes task4 { 0% { opacity:0 } 58.000000% { opacity:1 } 76.800000%,100% { opacity:0 } }
-    .cmd4 { animation: cmd4 30.000s linear infinite }
-    @keyframes cmd4 { 0% { clip-path:inset(0px 730px 0px 0px) } 58.000000% { clip-path:inset(0px 730px 0px 0px); animation-timing-function:steps(73,end) } 67.733333%,100% { clip-path:inset(0px) } }
-    .row4_0 { animation: row4_0 30.000s steps(1,end) infinite }
-    @keyframes row4_0 { 0% { opacity:0 } 68.600000% { opacity:1 } 76.800000%,100% { opacity:0 } }
-    .clearprompt4 { animation: clearprompt4 30.000s steps(1,end) infinite }
-    @keyframes clearprompt4 { 0% { opacity:0 } 75.533333% { opacity:1 } 76.800000%,100% { opacity:0 } }
-    .clear4 { animation: clear4 30.000s linear infinite }
-    @keyframes clear4 { 0% { clip-path:inset(0px 50px 0px 0px) } 75.533333% { clip-path:inset(0px 50px 0px 0px); animation-timing-function:steps(5,end) } 76.166667%,100% { clip-path:inset(0px) } }
-    .task5 { animation: task5 30.000s steps(1,end) infinite }
-    @keyframes task5 { 0% { opacity:0 } 77.333333% { opacity:1 } 99.466667%,100% { opacity:0 } }
-    .cmd5 { animation: cmd5 30.000s linear infinite }
-    @keyframes cmd5 { 0% { clip-path:inset(0px 940px 0px 0px) } 77.333333% { clip-path:inset(0px 940px 0px 0px); animation-timing-function:steps(94,end) } 89.866667%,100% { clip-path:inset(0px) } }
-    .row5_0 { animation: row5_0 30.000s steps(1,end) infinite }
-    @keyframes row5_0 { 0% { opacity:0 } 90.733333% { opacity:1 } 99.466667%,100% { opacity:0 } }
-    .row5_1 { animation: row5_1 30.000s steps(1,end) infinite }
-    @keyframes row5_1 { 0% { opacity:0 } 91.266667% { opacity:1 } 99.466667%,100% { opacity:0 } }
-    .clearprompt5 { animation: clearprompt5 30.000s steps(1,end) infinite }
-    @keyframes clearprompt5 { 0% { opacity:0 } 98.200000% { opacity:1 } 99.466667%,100% { opacity:0 } }
-    .clear5 { animation: clear5 30.000s linear infinite }
-    @keyframes clear5 { 0% { clip-path:inset(0px 50px 0px 0px) } 98.200000% { clip-path:inset(0px 50px 0px 0px); animation-timing-function:steps(5,end) } 98.833333%,100% { clip-path:inset(0px) } }
+    .task1 { animation: task1 34.300s steps(1,end) infinite }
+    @keyframes task1 { 0.000000% { opacity:0 } 0.816326% { opacity:1 } 17.026239%,100.000000% { opacity:0 } }
+    .cmd1 { animation: cmd1 34.300s linear infinite }
+    @keyframes cmd1 { 0.000000% { clip-path:inset(0px 710px 0px 0px) } 0.816326% { clip-path:inset(0px 710px 0px 0px); animation-timing-function:steps(71,end) } 9.096210%,100.000000% { clip-path:inset(0px) } }
+    .row1_0 { animation: row1_0 34.300s steps(1,end) infinite }
+    @keyframes row1_0 { 0.000000% { opacity:0 } 9.854228% { opacity:1 } 17.026239%,100.000000% { opacity:0 } }
+    .clearprompt1 { animation: clearprompt1 34.300s steps(1,end) infinite }
+    @keyframes clearprompt1 { 0.000000% { opacity:0 } 15.918367% { opacity:1 } 17.026239%,100.000000% { opacity:0 } }
+    .clear1 { animation: clear1 34.300s linear infinite }
+    @keyframes clear1 { 0.000000% { clip-path:inset(0px 50px 0px 0px) } 15.918367% { clip-path:inset(0px 50px 0px 0px); animation-timing-function:steps(5,end) } 16.472303%,100.000000% { clip-path:inset(0px) } }
+    .task2 { animation: task2 34.300s steps(1,end) infinite }
+    @keyframes task2 { 0.000000% { opacity:0 } 17.492711% { opacity:1 } 35.102041%,100.000000% { opacity:0 } }
+    .cmd2 { animation: cmd2 34.300s linear infinite }
+    @keyframes cmd2 { 0.000000% { clip-path:inset(0px 750px 0px 0px) } 17.492711% { clip-path:inset(0px 750px 0px 0px); animation-timing-function:steps(75,end) } 26.239067%,100.000000% { clip-path:inset(0px) } }
+    .row2_0 { animation: row2_0 34.300s steps(1,end) infinite }
+    @keyframes row2_0 { 0.000000% { opacity:0 } 26.997085% { opacity:1 } 35.102041%,100.000000% { opacity:0 } }
+    .row2_1 { animation: row2_1 34.300s steps(1,end) infinite }
+    @keyframes row2_1 { 0.000000% { opacity:0 } 27.463557% { opacity:1 } 35.102041%,100.000000% { opacity:0 } }
+    .row2_2 { animation: row2_2 34.300s steps(1,end) infinite }
+    @keyframes row2_2 { 0.000000% { opacity:0 } 27.930029% { opacity:1 } 35.102041%,100.000000% { opacity:0 } }
+    .clearprompt2 { animation: clearprompt2 34.300s steps(1,end) infinite }
+    @keyframes clearprompt2 { 0.000000% { opacity:0 } 33.994169% { opacity:1 } 35.102041%,100.000000% { opacity:0 } }
+    .clear2 { animation: clear2 34.300s linear infinite }
+    @keyframes clear2 { 0.000000% { clip-path:inset(0px 50px 0px 0px) } 33.994169% { clip-path:inset(0px 50px 0px 0px); animation-timing-function:steps(5,end) } 34.548105%,100.000000% { clip-path:inset(0px) } }
+    .task3 { animation: task3 34.300s steps(1,end) infinite }
+    @keyframes task3 { 0.000000% { opacity:0 } 35.568513% { opacity:1 } 50.262391%,100.000000% { opacity:0 } }
+    .cmd3 { animation: cmd3 34.300s linear infinite }
+    @keyframes cmd3 { 0.000000% { clip-path:inset(0px 580px 0px 0px) } 35.568513% { clip-path:inset(0px 580px 0px 0px); animation-timing-function:steps(58,end) } 42.332362%,100.000000% { clip-path:inset(0px) } }
+    .row3_0 { animation: row3_0 34.300s steps(1,end) infinite }
+    @keyframes row3_0 { 0.000000% { opacity:0 } 43.090379% { opacity:1 } 50.262391%,100.000000% { opacity:0 } }
+    .clearprompt3 { animation: clearprompt3 34.300s steps(1,end) infinite }
+    @keyframes clearprompt3 { 0.000000% { opacity:0 } 49.154519% { opacity:1 } 50.262391%,100.000000% { opacity:0 } }
+    .clear3 { animation: clear3 34.300s linear infinite }
+    @keyframes clear3 { 0.000000% { clip-path:inset(0px 50px 0px 0px) } 49.154519% { clip-path:inset(0px 50px 0px 0px); animation-timing-function:steps(5,end) } 49.708455%,100.000000% { clip-path:inset(0px) } }
+    .task4 { animation: task4 34.300s steps(1,end) infinite }
+    @keyframes task4 { 0.000000% { opacity:0 } 50.728863% { opacity:1 } 79.708455%,100.000000% { opacity:0 } }
+    .clearprompt4 { animation: clearprompt4 34.300s steps(1,end) infinite }
+    @keyframes clearprompt4 { 0.000000% { opacity:0 } 78.600583% { opacity:1 } 79.708455%,100.000000% { opacity:0 } }
+    .clear4 { animation: clear4 34.300s linear infinite }
+    @keyframes clear4 { 0.000000% { clip-path:inset(0px 50px 0px 0px) } 78.600583% { clip-path:inset(0px 50px 0px 0px); animation-timing-function:steps(5,end) } 79.154519%,100.000000% { clip-path:inset(0px) } }
+    .task5 { animation: task5 34.300s steps(1,end) infinite }
+    @keyframes task5 { 0.000000% { opacity:0 } 80.174927% { opacity:1 } 99.533528%,100.000000% { opacity:0 } }
+    .cmd5 { animation: cmd5 34.300s linear infinite }
+    @keyframes cmd5 { 0.000000% { clip-path:inset(0px 940px 0px 0px) } 80.174927% { clip-path:inset(0px 940px 0px 0px); animation-timing-function:steps(94,end) } 91.137027%,100.000000% { clip-path:inset(0px) } }
+    .row5_0 { animation: row5_0 34.300s steps(1,end) infinite }
+    @keyframes row5_0 { 0.000000% { opacity:0 } 91.895043% { opacity:1 } 99.533528%,100.000000% { opacity:0 } }
+    .row5_1 { animation: row5_1 34.300s steps(1,end) infinite }
+    @keyframes row5_1 { 0.000000% { opacity:0 } 92.361516% { opacity:1 } 99.533528%,100.000000% { opacity:0 } }
+    .clearprompt5 { animation: clearprompt5 34.300s steps(1,end) infinite }
+    @keyframes clearprompt5 { 0.000000% { opacity:0 } 98.425656% { opacity:1 } 99.533528%,100.000000% { opacity:0 } }
+    .clear5 { animation: clear5 34.300s linear infinite }
+    @keyframes clear5 { 0.000000% { clip-path:inset(0px 50px 0px 0px) } 98.425656% { clip-path:inset(0px 50px 0px 0px); animation-timing-function:steps(5,end) } 98.979592%,100.000000% { clip-path:inset(0px) } }
 .clean { opacity:0 }
 @media (prefers-reduced-motion: reduce) {
   svg * { animation:none !important }
   .task:not(.task1), .clearprompt1, .transition1 { opacity:0 }
   .task1 { opacity:1 }
 }
+    .cmd4 { animation: cmd4 34.300s linear infinite }
+    @keyframes cmd4 { 0% { clip-path:inset(0px 520px 0px 0px) } 50.728863% { clip-path:inset(0px 520px 0px 0px); animation-timing-function:steps(52,end) } 56.851312%,100% { clip-path:inset(0px) } }
+    .shellbanner4 { animation: shellbanner4 34.300s steps(1,end) infinite }
+    @keyframes shellbanner4 { 0% { opacity:0 } 57.667638% { opacity:1 } 79.650146%,100% { opacity:0 } }
+    .shellhelp4 { animation: shellhelp4 34.300s steps(1,end) infinite }
+    @keyframes shellhelp4 { 0% { opacity:0 } 58.017493% { opacity:1 } 79.650146%,100% { opacity:0 } }
+    .shellhelp4cmd { animation: shellhelp4cmd 34.300s linear infinite }
+    @keyframes shellhelp4cmd { 0% { clip-path:inset(0px 40px 0px 0px) } 58.309038% { clip-path:inset(0px 40px 0px 0px); animation-timing-function:steps(4,end) } 59.008746%,100% { clip-path:inset(0px) } }
+    .shellusage4 { animation: shellusage4 34.300s steps(1,end) infinite }
+    @keyframes shellusage4 { 0% { opacity:0 } 59.708455% { opacity:1 } 79.650146%,100% { opacity:0 } }
+    .shellhelpoutput4 { animation: shellhelpoutput4 34.300s steps(1,end) infinite }
+    @keyframes shellhelpoutput4 { 0% { opacity:0 } 60.087464% { opacity:1 } 79.650146%,100% { opacity:0 } }
+    .shellexcerpt4 { animation: shellexcerpt4 34.300s steps(1,end) infinite }
+    @keyframes shellexcerpt4 { 0% { opacity:0 } 60.466472% { opacity:1 } 79.650146%,100% { opacity:0 } }
+    .shellcall4 { animation: shellcall4 34.300s steps(1,end) infinite }
+    @keyframes shellcall4 { 0% { opacity:0 } 61.282799% { opacity:1 } 79.650146%,100% { opacity:0 } }
+    .shellcall4cmd { animation: shellcall4cmd 34.300s linear infinite }
+    @keyframes shellcall4cmd { 0% { clip-path:inset(0px 290px 0px 0px) } 61.574344% { clip-path:inset(0px 290px 0px 0px); animation-timing-function:steps(29,end) } 64.897959%,100% { clip-path:inset(0px) } }
+    .shellresult4 { animation: shellresult4 34.300s steps(1,end) infinite }
+    @keyframes shellresult4 { 0% { opacity:0 } 65.539359% { opacity:1 } 79.650146%,100% { opacity:0 } }
+    .shellexit4 { animation: shellexit4 34.300s steps(1,end) infinite }
+    @keyframes shellexit4 { 0% { opacity:0 } 71.428571% { opacity:1 } 79.650146%,100% { opacity:0 } }
+    .shellexit4cmd { animation: shellexit4cmd 34.300s linear infinite }
+    @keyframes shellexit4cmd { 0% { clip-path:inset(0px 40px 0px 0px) } 71.720117% { clip-path:inset(0px 40px 0px 0px); animation-timing-function:steps(4,end) } 72.478134%,100% { clip-path:inset(0px) } }
 </style>
-<rect x="1" y="1" width="1198" height="237" rx="14" fill="#141B28" stroke="#C5D4EA"/>
+<rect x="1" y="1" width="1198" height="313" rx="14" fill="#141B28" stroke="#C5D4EA"/>
 <path d="M1 43H1199" stroke="#C5D4EA" stroke-opacity=".35"/>
 <circle cx="27" cy="23" r="5" fill="#7DE4B3"/>
 <text x="42" y="29" fill="#EDF4FF" font-family="system-ui, sans-serif" font-size="16" font-weight="600">Biome MCP · Cocos discovery and local library calls</text>
@@ -73,30 +93,37 @@
   <g class="task task1" aria-hidden="true">
 <text x="30" y="66" fill="#C5D4EA" font-size="13">1/5 · Find the asset lookup tool</text><text x="30" y="96" fill="#7DE4B3">$</text><text class="cmd1" x="50" y="96" fill="#EDF4FF" textLength="710" lengthAdjust="spacingAndGlyphs" xml:space="preserve">uv run --project server --locked --no-dev cocos-mcp list get_asset_info</text>
     <text class="row1_0" x="30" y="126" fill="#C5D4EA" xml:space="preserve">get_asset_info</text>
-    <g class="clearprompt1" opacity="0" fill="#7DE4B3"><text x="30" y="221">$</text><text class="clear1" x="50" y="221" textLength="50" lengthAdjust="spacingAndGlyphs">clear</text></g>
+    <g class="clearprompt1" opacity="0" fill="#7DE4B3"><text x="30" y="297">$</text><text class="clear1" x="50" y="297" textLength="50" lengthAdjust="spacingAndGlyphs">clear</text></g>
   </g>
   <g class="task task2" opacity="0" aria-hidden="true">
 <text x="30" y="66" fill="#C5D4EA" font-size="13">2/5 · Read the scene tool schema</text><text x="30" y="96" fill="#7DE4B3">$</text><text class="cmd2" x="50" y="96" fill="#EDF4FF" textLength="750" lengthAdjust="spacingAndGlyphs" xml:space="preserve">uv run --project server --locked --no-dev cocos-mcp describe get_scene_tree</text>
     <text class="row2_0" x="30" y="126" fill="#C5D4EA" xml:space="preserve">get_scene_tree(depth:int=3, format:string=&quot;json&quot;, root_id:string=&quot;&quot;, max_nodes:int=1000, include_ids:bool=false)</text>
     <text class="row2_1" x="30" y="150" fill="#C5D4EA" xml:space="preserve">   [RO]</text>
     <text class="row2_2" x="30" y="174" fill="#C5D4EA" xml:space="preserve">Inspect the active scene hierarchy.</text>
-    <g class="clearprompt2" opacity="0" fill="#7DE4B3"><text x="30" y="221">$</text><text class="clear2" x="50" y="221" textLength="50" lengthAdjust="spacingAndGlyphs">clear</text></g>
+    <g class="clearprompt2" opacity="0" fill="#7DE4B3"><text x="30" y="297">$</text><text class="clear2" x="50" y="297" textLength="50" lengthAdjust="spacingAndGlyphs">clear</text></g>
   </g>
   <g class="task task3" opacity="0" aria-hidden="true">
 <text x="30" y="66" fill="#C5D4EA" font-size="13">3/5 · Find the installed batch skill</text><text x="30" y="96" fill="#7DE4B3">$</text><text class="cmd3" x="50" y="96" fill="#EDF4FF" textLength="580" lengthAdjust="spacingAndGlyphs" xml:space="preserve">uv run --project server --locked --no-dev cocos-mcp skills</text>
     <text class="row3_0" x="30" y="126" fill="#C5D4EA" xml:space="preserve">cocos-batch Inspect and edit a Cocos Creator scene using execute_batch.</text>
-    <g class="clearprompt3" opacity="0" fill="#7DE4B3"><text x="30" y="221">$</text><text class="clear3" x="50" y="221" textLength="50" lengthAdjust="spacingAndGlyphs">clear</text></g>
+    <g class="clearprompt3" opacity="0" fill="#7DE4B3"><text x="30" y="297">$</text><text class="clear3" x="50" y="297" textLength="50" lengthAdjust="spacingAndGlyphs">clear</text></g>
   </g>
   <g class="task task4" opacity="0" aria-hidden="true">
-<text x="30" y="66" fill="#C5D4EA" font-size="13">4/5 · Call a frame-count tool</text><text x="30" y="96" fill="#7DE4B3">$</text><text class="cmd4" x="50" y="96" fill="#EDF4FF" textLength="730" lengthAdjust="spacingAndGlyphs" xml:space="preserve">uv run --no-dev python docs/gallery-example.py tool --seconds 12 --fps 24</text>
-    <text class="row4_0" x="30" y="126" fill="#C5D4EA" xml:space="preserve">Capture length: 288 frames</text>
-    <g class="clearprompt4" opacity="0" fill="#7DE4B3"><text x="30" y="221">$</text><text class="clear4" x="50" y="221" textLength="50" lengthAdjust="spacingAndGlyphs">clear</text></g>
+<text x="30" y="66" fill="#C5D4EA" font-size="13">4/5 · Run a tool in the example shell</text><text x="30" y="96" fill="#7DE4B3">$</text><text class="cmd4" x="50" y="96" fill="#EDF4FF" textLength="520" lengthAdjust="spacingAndGlyphs" xml:space="preserve">uv run --no-dev python docs/gallery-example.py shell</text>
+    <text class="shellbanner4" x="30" y="124" fill="#C5D4EA" xml:space="preserve">Interactive shell. Type &#x27;help&#x27; for commands, Ctrl-D to exit.</text>
+    <g class="shellhelp4"><text x="30" y="147" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#7DE4B3" xml:space="preserve">capture&gt; </text><text class="shellhelp4cmd" x="120" y="147" fill="#EDF4FF" textLength="40" lengthAdjust="spacingAndGlyphs" xml:space="preserve">help</text></g>
+    <text class="shellusage4" x="30" y="170" fill="#C5D4EA" xml:space="preserve">Usage: capture &lt;command|tool&gt; [args]</text>
+    <text class="shellhelpoutput4" x="30" y="192" fill="#C5D4EA" xml:space="preserve">  shell      Interactive REPL with tab-completion</text>
+    <text class="shellexcerpt4" x="30" y="213" fill="#C5D4EA" xml:space="preserve">  … (help excerpt)</text>
+    <g class="shellcall4"><text x="30" y="236" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#7DE4B3" xml:space="preserve">capture&gt; </text><text class="shellcall4cmd" x="120" y="236" fill="#EDF4FF" textLength="290" lengthAdjust="spacingAndGlyphs" xml:space="preserve">frame_count seconds=12 fps=24</text></g>
+    <text class="shellresult4" x="30" y="258" fill="#C5D4EA" xml:space="preserve">288</text>
+    <g class="shellexit4"><text x="30" y="280" textLength="90" lengthAdjust="spacingAndGlyphs" fill="#7DE4B3" xml:space="preserve">capture&gt; </text><text class="shellexit4cmd" x="120" y="280" fill="#EDF4FF" textLength="40" lengthAdjust="spacingAndGlyphs" xml:space="preserve">exit</text></g>
+    <g class="clearprompt4" opacity="0" fill="#7DE4B3"><text x="30" y="297">$</text><text class="clear4" x="50" y="297" textLength="50" lengthAdjust="spacingAndGlyphs">clear</text></g>
   </g>
   <g class="task task5" opacity="0" aria-hidden="true">
 <text x="30" y="66" fill="#C5D4EA" font-size="13">5/5 · Execute a dependent batch</text><text x="30" y="96" fill="#7DE4B3">$</text><text class="cmd5" x="50" y="96" fill="#EDF4FF" textLength="940" lengthAdjust="spacingAndGlyphs" xml:space="preserve">uv run --no-dev python docs/gallery-example.py batch --seconds 12 --fps 24 --kib-per-frame 128</text>
     <text class="row5_0" x="30" y="126" fill="#C5D4EA" xml:space="preserve">Capture length: 288 frames</text>
     <text class="row5_1" x="30" y="150" fill="#C5D4EA" xml:space="preserve">Estimated storage: 36,864 KiB</text>
-    <g class="clearprompt5" opacity="0" fill="#7DE4B3"><text x="30" y="221">$</text><text class="clear5" x="50" y="221" textLength="50" lengthAdjust="spacingAndGlyphs">clear</text></g>
+    <g class="clearprompt5" opacity="0" fill="#7DE4B3"><text x="30" y="297">$</text><text class="clear5" x="50" y="297" textLength="50" lengthAdjust="spacingAndGlyphs">clear</text></g>
   </g>
 </g>
 </svg>
