@@ -1,0 +1,36 @@
+{
+  "client": "Claude Code 2.1.337",
+  "transport": "Bash",
+  "results": [
+    {
+      "task": "Find the asset lookup tool",
+      "tool": "Bash",
+      "command": "uv run --project ../cocos-source/server --locked --no-dev cocos-mcp list get_asset_info",
+      "stdout": "get_asset_info"
+    },
+    {
+      "task": "Read the scene tool schema",
+      "tool": "Bash",
+      "command": "uv run --project ../cocos-source/server --locked --no-dev cocos-mcp describe get_scene_tree",
+      "stdout": "get_scene_tree(depth:int=3, format:string=\"json\", root_id:string=\"\", max_nodes:int=1000, include_ids:bool=false) [RO]\nInspect the active scene hierarchy."
+    },
+    {
+      "task": "Find the installed batch skill",
+      "tool": "Bash",
+      "command": "uv run --project ../cocos-source/server --locked --no-dev cocos-mcp skills",
+      "stdout": "cocos-batch\tInspect and edit a Cocos Creator scene using execute_batch."
+    },
+    {
+      "task": "Call the frame-count tool",
+      "tool": "Bash",
+      "command": "uv run --project ../biome-mcp --no-dev python ../biome-mcp/docs/gallery-example.py tool --seconds 12 --fps 24",
+      "stdout": "Capture length: 288 frames"
+    },
+    {
+      "task": "Execute a dependent batch",
+      "tool": "Bash",
+      "command": "uv run --project ../biome-mcp --no-dev python ../biome-mcp/docs/gallery-example.py batch --seconds 12 --fps 24 --kib-per-frame 128",
+      "stdout": "Capture length: 288 frames\nEstimated storage: 36,864 KiB"
+    }
+  ]
+}

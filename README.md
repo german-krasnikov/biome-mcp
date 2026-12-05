@@ -2,15 +2,23 @@
 
 Build local Model Context Protocol (MCP) servers and command-line tools with a shared Python framework.
 
-## Terminal demo
+## Watch the recorded examples
 
-The terminal examples use the Cocos MCP adapter’s CLI and call the Biome MCP library directly.
+The captures use the Cocos MCP adapter’s CLI and call the Biome MCP library directly.
+
+**Claude Code → Bash → CLI** · Captured Bash calls and their actual standard output.
+
+![Replay of five real Claude Code Bash calls and their recorded standard output.](docs/assets/readme-claude-code.svg)
+
+**Claude Desktop-style replay** · An illustration using recorded terminal results, not a live Claude conversation or MCP session.
+
+![Illustrative Claude Desktop-style replay of five recorded terminal results.](docs/assets/readme-mcp.svg)
+
+**Interactive CLI** · The framework example opens its own shell. The Cocos adapter’s catalog commands run in the ordinary terminal.
 
 ![Animated terminal showing the commands and recorded output for five tasks.](docs/assets/readme-cli.svg)
 
-**Claude Desktop-style replay** · An illustration using the same recorded terminal results, not a live Claude conversation or MCP session.
-
-![Illustrative Claude Desktop-style replay of the same five recorded terminal results.](docs/assets/readme-mcp.svg)
+[Read the Claude Code commands and outputs](docs/claude-code.md).
 
 [Read the copyable commands and results](docs/cli-gallery.md) · [Documentation](https://german-krasnikov.github.io/biome-mcp/)
 
