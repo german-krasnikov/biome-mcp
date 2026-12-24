@@ -62,7 +62,7 @@ From the repository root, with Python 3.11+ and [uv](https://docs.astral.sh/uv/)
 ```sh
 uv sync --extra dev
 uv run --extra dev python dsl/generate_surfaces.py check
-uv run --extra dev python -m pytest -q
+uv run --extra dev python -m pytest -q -n 3 --dist worksteal
 ```
 
 ## Known limits

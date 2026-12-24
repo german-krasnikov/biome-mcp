@@ -7,7 +7,7 @@
 ```sh
 python -m pip install '.[dev]'
 python dsl/generate_surfaces.py check
-python -m pytest -q
+python -m pytest -q -n 3 --dist worksteal
 ```
 
 `.github/workflows/docs.yml` builds the site strictly and publishes it from `master`. Run the same build locally:

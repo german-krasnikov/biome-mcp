@@ -5,7 +5,7 @@ Verify a source checkout with Python 3.11 or later:
 ```sh
 uv sync --extra dev
 uv run --extra dev python dsl/generate_surfaces.py check
-uv run --extra dev python -m pytest -q
+uv run --extra dev python -m pytest -q -n 3 --dist worksteal
 ```
 
 The [DSL generation guide](https://github.com/german-krasnikov/biome-mcp/blob/master/dsl/README.md) explains how to build the pinned compiler and verify the generated Python policies, models and surfaces. The development extra also includes the Code Mode client used by the integration tests.
