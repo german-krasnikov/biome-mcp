@@ -6,11 +6,15 @@ line selects the locally built compiler. CI checks the module surfaces and runs 
 
 From the biome-mcp repository root, clone or check out that revision in a
 separate directory, then build it with Node.js 22 or later. These commands
-assume a sibling checkout named `biome-dsl` and Python 3.11 or later.
+assume a sibling checkout named `biome-dsl` and Python 3.11 or later. A later
+checkout is accepted when the files that make up the tool, listed in the second
+command, equal the pinned revision.
 
 ```sh
 toolchain=$(awk '$1 == "TOOLCHAIN" { print $2 }' biome.project)
-test "$(git -C ../biome-dsl rev-parse HEAD)" = "$toolchain"
+(cd ../biome-dsl/implementations/typescript && set -- packages scripts/architecture.layers scripts/build-biome.mjs \
+  experiments/eval/diagnostics.biome package.json package-lock.json tsconfig.base.json constructs.lock &&
+  git diff --quiet "$toolchain" -- "$@" && new=$(git status --porcelain --untracked-files=all -- "$@") && test -z "$new")
 (cd ../biome-dsl/implementations/typescript && npm ci && node scripts/build-biome.mjs)
 node ../biome-dsl/implementations/typescript/packages/biome/dist/biome.mjs generate --project .
 node ../biome-dsl/implementations/typescript/packages/biome/dist/biome.mjs generate --project . --check
