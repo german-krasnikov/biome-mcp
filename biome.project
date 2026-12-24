@@ -1,4 +1,4 @@
-TOOLCHAIN 3f74e7c491fd988029e712ba03f0ee6e3186adbe
+TOOLCHAIN 771cd77bfc9307f3ec711dc92b0046162b370a6d
 
 # Standalone policies imported by the Python runtime.
 GENERATE circuit-breaker logic generate --source {dir}/dsl/services/circuit-breaker.logic --contract {dir}/dsl/services/circuit-breaker.contract --target "py {dir}/src/biome_mcp/decisions/circuit_breaker_policy.py" --standalone
