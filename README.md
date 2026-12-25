@@ -169,14 +169,14 @@ The terminal runs its own copy of your program. It does not see data that the AI
 
 ## More from Biome
 
-The first four each work with one engine. In the Godot project only the terminal command works today. Its MCP server does not start yet.
+The first four each work with one engine.
 
 | Repository | What it does |
 |---|---|
 | [unity-biome-mcp](https://github.com/german-krasnikov/unity-biome-mcp) | Edit and playtest an open Unity project from an AI client, a terminal or a chat in the editor |
 | [biome-cocos-mcp](https://github.com/german-krasnikov/biome-cocos-mcp) | Edit Cocos Creator scenes and assets from an MCP client or a terminal |
 | [biome-libgdx-mcp](https://github.com/german-krasnikov/biome-libgdx-mcp) | Inspect and edit a running libGDX desktop game |
-| [biome-godot-mcp](https://github.com/german-krasnikov/biome-godot-mcp) | Inspect and edit an open Godot .NET scene from a terminal |
+| [biome-godot-mcp](https://github.com/german-krasnikov/biome-godot-mcp) | Read and edit an open Godot .NET scene from an AI client or a terminal |
 | [biome-game-engine-core-mcp](https://github.com/german-krasnikov/biome-game-engine-core-mcp) | Shared editor contracts for adapter authors |
 
 ## License
