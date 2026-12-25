@@ -1,4 +1,117 @@
-# Five terminal tasks
+# Terminal examples
+
+## Same call from an MCP client and a terminal
+
+One function answers an MCP client and a terminal command. A script plays the AI side here: it is an MCP client, and no model takes part. The commands ran on December 25, 2026 on macOS with Python 3.11, FastMCP 4.2.6 and biome-mcp commit `bbedd5c`.
+
+Create the project with step 1 of the [quick start](https://github.com/german-krasnikov/biome-mcp#quick-start). Then replace `src/capture/__init__.py` with this:
+
+```python
+from fastmcp import FastMCP
+from biome_mcp.cli.app import BiomeCLI
+from biome_mcp.cli.provider import MCPToolProvider
+
+mcp = FastMCP("capture")
+
+
+@mcp.tool
+def frame_count(seconds: int, fps: int) -> int:
+    """Calculate how many frames a capture will contain."""
+    return seconds * fps
+
+
+def serve():
+    mcp.run(show_banner=False)
+
+
+def main():
+    BiomeCLI(MCPToolProvider(mcp), name="capture", serve=serve).dispatch()
+```
+
+Install the command from the project folder:
+
+```sh
+uv tool install -e .
+```
+
+### The call that fails
+
+```sh
+capture frame_count seconds=twelve fps=24
+```
+
+```text
+1 validation error for call[frame_count]
+seconds
+  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='twelve', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/int_parsing
+```
+
+The exit code is 3. FastMCP also writes a warning to stderr:
+
+```text
+[12/25/26 05:49:08] WARNING  Invalid arguments for tool           server.py:1718
+                             'frame_count': {'error_count': 1,
+                             'error_types': ['int_parsing']}
+```
+
+### The call that works
+
+```sh
+capture frame_count seconds=12 fps=24
+```
+
+```text
+288
+```
+
+The exit code is 0.
+
+### Compare both sides
+
+Save this as `compare.py` in the project folder. It starts `capture serve`, sends each call over MCP, runs the same call as a terminal command and compares the two texts.
+
+```python
+import asyncio
+import subprocess
+
+from fastmcp import Client
+from fastmcp.client.transports import StdioTransport
+
+
+async def main():
+    async with Client(StdioTransport("capture", ["serve"])) as client:
+        for seconds in ("twelve", 12):
+            call = {"seconds": seconds, "fps": 24}
+            reply = await client.call_tool("frame_count", call, raise_on_error=False)
+            shell = subprocess.run(
+                ["capture", "frame_count", f"seconds={seconds}", "fps=24"],
+                capture_output=True, text=True,
+            )
+            same = shell.stdout.rstrip("\n") == reply.content[0].text
+            print(
+                f"seconds={seconds}: MCP error={reply.is_error}, "
+                f"exit={shell.returncode}, same text={same}"
+            )
+
+
+asyncio.run(main())
+```
+
+```sh
+uv run python compare.py
+```
+
+```text
+seconds=twelve: MCP error=True, exit=3, same text=True
+seconds=12: MCP error=False, exit=0, same text=True
+```
+
+The server's log lines on stderr are left out. This covers these two calls. Other calls can differ:
+
+- The command reports a missing argument itself, as `error: missing required: fps`. An MCP client gets FastMCP's longer text.
+- The terminal guesses value types. For a text parameter, `name=123` arrives as a number and is rejected.
+- A terminal call has no MCP session and does not run the server's `lifespan`. Tools that need either fail there.
 
 ## Watch the recorded tasks
 

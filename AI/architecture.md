@@ -1,211 +1,235 @@
-# Biome MCP architecture
+# Architecture
 
-Biome MCP supplies Python components for MCP and CLI adapters. Adapters register their own tools, access an editor or browser and decide which actions are allowed. The [README](../README.md) contains an in-process client and server example. The framework is engine-agnostic, not protocol-agnostic. Its MCP layer uses the FastMCP and MCP SDK types behind the boundary, while the command models and batch parser do not own an editor, browser or transport connection.
+Paths without a top directory are under `src/biome_mcp/`.
 
-## Source map
+## Processes and transports
 
-| Layer | Implementation |
+```text
+AI client ──stdio, http or sse──▶ adapter process: FastMCP, CompactMCP or AgentMCP server
+terminal ──argv──▶ BiomeCLI ──MCPToolProvider──▶ the same server object, called in-process
+terminal ──argv──▶ engine_cli ──AgentMCP.invoke──▶ a server built around the adapter's bridge
+adapter bridge ──framed TCP──▶ editor or game
+```
+
+The library installs no executable. The adapter declares its own command and starts its server.
+A terminal call needs no running MCP server.
+
+There are two command lines. Do not mix up their syntax or features.
+
+| | `BiomeCLI` (`cli/app.py`) | `engine_cli` (`cli/engine.py`) |
+|---|---|---|
+| Server | Any `FastMCP` server through `MCPToolProvider`, or your own `ToolProvider` | `AgentMCP` with a catalog |
+| Arguments | `key=value` | One JSON object, or `-` for stdin |
+| Commands | `help`, `list`, `describe`, `call`, `batch`, `shell`, `serve` | `serve` (`--profile compact` or `full`), `doctor`, `list`, `describe`, `call`, `tree`, and `skills` when given a guide |
+| No arguments | Runs the `serve=` callback, else prints help | Starts the compact server on stdio |
+
+The public Cocos and libGDX adapters use `engine_cli`.
+
+## Path of one request
+
+### MCP call
+
+1. FastMCP receives the call. On `CompactMCP`, `ToolLookupErrors` (`mcp/protocol_errors.py`) answers an unknown tool with invalid-params for older protocol versions.
+2. `CompactMCP.call_tool` (`mcp/compose.py`) drops unknown arguments, or rejects them with `reject_unknown_args=True`.
+3. FastMCP validates the types and runs the function.
+4. With `etag_cache=True`, `CompactMCP` tags the reply, or replaces it with `not_modified etag=<tag>`.
+
+A plain `FastMCP` server does only step 3, plus its own argument checks.
+
+The direct ETag (`_meta["dev.biome/etag"]`, sent back as `dev.biome/ifNoneMatch`) needs a read-only tool with one text block and no output schema.
+FastMCP infers a schema even for `-> str`, so declare `output_schema=None`.
+
+### Compact read
+
+With `compact=True`, `AgentMCP` (`mcp/agent_surface.py`) lists four tools: `discover_tools`, `tool_help`, `read_game_tool`, `edit_game_tool`.
+The other tools stay callable by name.
+
+1. `read_game_tool` calls `invoke`, which checks the catalog entry, its effect and `limit` (1 to 1000).
+2. For `get_scene_tree` and `get_world_tree`, text reads get defaults, also inside `execute_batch` rows (`mcp/agent_tree.py`).
+3. `invoke` calls the typed tool.
+4. It returns the reply unchanged on an error, on result metadata, on non-text content or without structured content.
+   FastMCP adds metadata when it wraps a `str`, number or list result.
+5. For an object result it selects `fields`, renders compact text or JSON, and handles `etag` and `if_none_match`. Text output is cut at 16,000 bytes.
+
+`get_scene_tree` and `get_world_tree` are recognised by name. What an adapter supports is read from parameter names: `format`, `max_nodes`, `include_ids`, `root_id`, `depth`, `children_only` and `cursor`.
+Child pages can also use `get_node_children`, with `page_size` and `node_uuid` or `path`.
+Results may carry `tree_limits` (`reasons`, `resume_roots`, `root_id`, `depth`, `max_nodes`) and `next_cursor`. `tests/mcp/test_agent_surface.py` shows the shapes.
+
+`edit_game_tool` has no `fields` or ETag parameters. Over MCP they are silently dropped, unless `reject_unknown_args=True`, and the write runs.
+`invoke(write=True)` rejects them; `engine_cli call` gets that error. `tool_help` with `full=true` returns one full MCP descriptor.
+
+The catalog is `{name: {"summary", "category", "effect", "args"}}`. `"RO"` marks a read. Each entry in `args` has a `type` and an optional `default`.
+Call `register_agent_tools()` after you build the server.
+
+### CLI call (`BiomeCLI`)
+
+Effects come from FastMCP annotations: `readOnlyHint` gives `read`, otherwise `destructiveHint` gives `delete`, and other annotated tools are `write`.
+A tool without annotations has no effect. Both `list --effect` filters show it, and `--follow` refuses it.
+
+1. `BiomeCLI.dispatch_one` picks a subcommand. An unknown first word is a namespace listing or an implicit `call`.
+2. The `call` handler (`cli/handlers.py`) finds the tool, or suggests a close name and exits 2.
+3. `parse_kv` (`cli/generic.py`) guesses the types. `validate_required` exits 3 on a missing argument. `--dry-run` stops here.
+4. `MCPToolProvider.call_tool_sync` (`cli/provider.py`) asks the circuit breaker, if one was passed.
+5. It calls `server.call_tool`, then the post hooks, and returns a `CommandResult`.
+6. The CLI prints `text` and maps the status to an exit code.
+
+Post hooks (`register_post` in `hooks.py`) live in a global registry. They run on this path only, not for MCP clients.
+The CLI prints neither `hint` nor `resource_links`, and the library converts neither for MCP.
+
+### Batch from Python
+
+`parse_batch` accepts up to 65,536 bytes and 128 commands. `BatchExecutor.run` (`batch/executor.py`) resolves references, awaits your handler for each step and records its `CommandResult`.
+
+A line is `label: name key=value`. Without a label the step is `s1`, `s2` and so on. `#` starts a comment line.
+`$label` is the earlier step's `data`. `$label.field` is one top-level key of it. `on_error=skip` or `on_error=retry` applies to one step.
+
+The handler must set `data`. This one does, for a FastMCP server:
+
+```python
+from fastmcp import Client
+
+from biome_mcp.batch.executor import BatchExecutor
+from biome_mcp.batch.parser import parse_batch
+from biome_mcp.models.result import CommandResult
+
+
+async def run_script(server, script):
+    async with Client(server) as client:
+
+        async def handler(name, args):
+            reply = await client.call_tool(name, args)
+            return CommandResult.ok(reply.content[0].text, data=reply.structured_content)
+
+        return await BatchExecutor(handler).run(parse_batch(script))
+```
+
+A number, `str` or list result arrives as `{"result": …}`, so write `$a.result`. The example assumes that every tool returns content; a tool that returns `None` does not.
+A failed call raises here. Use `raise_on_error=False` and return `CommandResult.error` if `on_error` must apply.
+
+## Module map
+
+| Path | Owns |
 |---|---|
-| Command model | [CommandDescriptor](../src/biome_mcp/models/descriptor.py) declares parameters, effects and capabilities. [CommandResult](../src/biome_mcp/models/result.py) carries status, text, data, hints and resource links. |
-| Validation | [run_guards](../src/biome_mcp/guards.py) applies the adapter’s configured guards. |
-| MCP | [CompactMCP](../src/biome_mcp/mcp/compose.py) transforms schemas. [AgentMCP](../src/biome_mcp/mcp/agent_surface.py) adds compact discovery and invocation. FastMCP owns the MCP transport. |
-| CLI | [BiomeCLI](../src/biome_mcp/cli/app.py) uses a ToolProvider. The adapter owns the application connection and registers its server entry point. |
-| Batch | The [parser](../src/biome_mcp/batch/parser.py) reads text commands. The [executor](../src/biome_mcp/batch/executor.py) resolves references and calls the supplied handler. |
-| App transport | [transport](../src/biome_mcp/transport) provides framing, connection and retry support. Adapters choose policy and interpret native responses. |
-| Generation | [biome.project](../biome.project) pins the DSL and declares generated artifacts. See the [generation and validation guide](../dsl/README.md). |
+| `models/descriptor.py`, `models/result.py` | `CommandDescriptor`, `ParamSpec`, `CommandResult`, `CommandStatus` |
+| `models/pagination.py`, `models/resource_ref.py` | `PageSpec`, `PageResult`, `ResourceRef`. No framework code paginates for you |
+| `guards.py` | `RequiresGuard`, `ScopeGuard`, `SchemaGuard`, `run_guards` |
+| `errors.py` | `ErrorCode`, `BiomeError` |
+| `mcp/compose.py` | `CompactMCP`, schema hooks, `descriptor_to_annotations` |
+| `mcp/agent_surface.py`, `mcp/agent_catalog.py`, `mcp/agent_tree.py` | Compact catalog, dispatch and text rendering; tree read defaults (`mcp/agent_tree.py`) |
+| `mcp/catalog.py` | `generate_system_prompt`. By default it cuts the catalog at 800 characters, possibly inside a name |
+| `mcp/skills.py`, `mcp/_skill_registration.py` | Batch guide, `register_skills` |
+| `mcp/metrics.py`, `mcp/task_bridge.py`, `mcp/server.py` | `ToolMetrics`, `RequestProgressReporter`, `run_server` |
+| `mcp/cache.py` | `ETagStore` |
+| `cli/app.py`, `cli/provider.py` | `BiomeCLI`, `ToolProvider`, `MCPToolProvider` |
+| `cli/handlers.py`, `cli/batch_handler.py`, `cli/formatters.py`, `cli/shell.py` | Built-in subcommands |
+| `cli/follow.py`, `cli/follow_handler.py`, `cli/follow_policy.py` | `call --follow` |
+| `cli/resolver.py`, `cli/discovery.py`, `cli/ports.py` | Finding a running application |
+| `cli/app_profile.py`, `cli/app_config.py`, `cli/env_vars.py`, `cli/connection.py` | Adapter identity, settings, `ConnectionSpec` |
+| `cli/_constants.py`, `cli/generic.py` | Exit codes and help texts; `parse_kv` |
+| `batch/` | Lexer, parser, executor, `BatchMetrics` |
+| `transport/` | Framing, `TcpSession`, `SendPipelineMixin`, `HeartbeatMixin`, `CommandLedger`, port files |
+| `lockfile.py`, `server_control.py` | Lockfiles, listing and stopping server processes |
+| `circuit_breaker.py`, `degrade.py`, `hooks.py` | Failure handling and post hooks |
+| `metrics.py` | `MetricsCollector` |
+| `schema_registry.py`, `record_runtime.py` | Stored schemas for `describe`; helpers for generated wire records |
+| `src/biome_mcp/dsl/` | Python SDK for `TOOL` blocks, module surfaces and content locks |
 
-## CLI outcomes, progress and input
+Two names exist twice:
 
-The generic CLI maps `CommandResult.status` to a process exit code. OK returns 0, invalid arguments 3, a timeout 5 and cancellation 130. Failed or unknown results use the framework’s [exit-code table](../src/biome_mcp/cli/_constants.py) for recognized `error_code` values, such as 6 for `CONNECTION_LOST`. An arbitrary provider error code does not become an exit code. An unresolved input request or otherwise unmapped failure returns 1. Text completeness is separate from success. An adapter must verify the required evidence before returning OK. A successful read of a background task’s status does not establish that the task succeeded.
+- `CommandStatus`: `biome_mcp.CommandStatus` is the transport ledger state. `biome_mcp.models.result.CommandStatus` is the outcome of a call.
+- `write_port_file` and `remove_port_file`: `cli/ports.py` takes an `AppProfile`, `transport/port_file.py` takes a directory.
 
-`batch` reports steps in input order and propagates the first nonzero result. Dependent operations should verify the prior result and use its actual identifier. Request progress can be passed via `RequestProgressReporter(ctx.report_progress)` to `BatchExecutor(on_progress=...)`. Long-running job storage and cancellation are adapter concerns.
+`CommandDescriptor` is a second tool model beside FastMCP tools. `CompactMCP` and `BiomeCLI` never read it.
+Guards and the DSL code generator use it. `descriptor_to_annotations` turns it into MCP hints: a write with `blast_radius` above 0 is destructive; any command above 1 is open-world.
+`ParamSpec.required` defaults to true, while a DSL `PARAM` is optional unless marked `REQUIRED`.
 
-`call TOOL --follow INTERVAL` polls a tool whose provider declares `effect="read"` and implements `call_tool_async`. Failed polls count against the limit, and cancellation, timeout, unknown delivery or a native input request stops automatic retry. A bounded successful observation is not the final task verdict. For native MCP input requests the CLI displays the public identifiers and methods. Continue in an MCP client, which owns continuation state through its transport.
+## Invariants
 
-`BatchSkill` and `DEFAULT_BATCH_SKILL` from `biome_mcp.mcp.skills` can be used without starting MCP. At runtime, `register_skills` publishes canonical instructions through a native skill, prompt and resource.
+| Rule | Test |
+|---|---|
+| Compact mode lists four tools and refuses a write through `read_game_tool` | `tests/mcp/test_agent_surface.py::test_progressive_discovery_and_checked_dispatch` |
+| The CLI calls the server's own tools, with its errors and effects | `tests/cli/test_provider.py::test_native_fastmcp_cli_preserves_text_effect_and_call_errors` |
+| `--follow` checks that a tool is read-only before the first call | `tests/cli/test_follow_routing.py::test_follow_checks_routing_before_invoking` |
+| A native input request is not replayed and its continuation state is not printed | `tests/cli/test_provider.py::test_native_pending_input_survives_cli_routes_without_replay` |
+| CLI `batch` runs each step once and exits with the first nonzero code | `tests/cli/test_call_batch.py::test_batch_keeps_first_nonzero_exit_and_does_not_repeat_unknown_delivery` |
+| A reference to a missing step raises | `tests/batch/test_executor.py::test_ref_to_missing_step_raises` |
+| `not_modified` needs the matching tag from the client | `tests/mcp/test_fastmcp_integration.py::test_conditional_plain_reads_require_a_matching_client_validator` |
+| `stop_server` never signals itself or its parent | `tests/test_server_control.py::test_stop_server_never_signals_self`, `test_stop_server_never_signals_parent` |
+| Two `TOOL` names that map to one Python constant raise | `tests/dsl/test_codegen.py::test_descriptor_codegen_rejects_python_symbol_collision` |
+| Generated headers match their DSL sources | `tests/dsl/test_generated_freshness.py`, `tests/dsl/test_surfaces_freshness.py` |
+| Names exported in `dsl/surfaces/*.module-surface` (framing, lockfile) are public: adapter bridges re-export them | `tests/dsl/test_surfaces_freshness.py::test_declared_symbols_exist` |
+| A sent command is resent only if `_is_retry_safe` allows it | No test. See `transport/send_pipeline.py` |
 
-## Facts Injection Pattern
+## Failure behaviour
 
-The `biome-game-engine-core-mcp` repository owns editor-domain rules shared
-across engines. Its Python package is `biome-editor-core`. For example,
-`dsl/contracts.biome` specifies the empty-console sentinel and requires
-reference validation to count missing references. Put the shared decision and independent examples in the
-game-engine core. Each engine adapter supplies native facts and applies changes
-through its editor API. Adapters implementing these interfaces require the
-package at install time and inherit from its actual classes.
+### `BiomeCLI` exit codes
 
-`biome-mcp` owns reusable MCP and CLI behavior such as dispatch, response
-budgets, and transport retries. A rule shared with a browser client can belong
-here. When moving a game rule to the core, identify the consumers, run the same
-examples through them, and count the places that need an edit when the rule
-changes. Compile DSL locally and verify generated artifacts against the source.
+| Code | Meaning |
+|---:|---|
+| 0 | OK |
+| 1 | Failure without a mapped code, pending input, `serve` without a callback |
+| 2 | Unknown tool, or a usage error from the option parser |
+| 3 | Invalid arguments or batch script |
+| 4 | `permission_denied` |
+| 5 | Timeout |
+| 6 | `connection_lost`, including an open circuit |
+| 130 | Cancelled or interrupted |
 
-See [transport retry](../src/biome_mcp/transport/retry.py) and the [generated circuit breaker policy](../src/biome_mcp/decisions/circuit_breaker_policy.py) for the framework behavior. The [editor contract library](https://github.com/german-krasnikov/biome-game-engine-core-mcp) owns shared rules about scene objects, compilation and verification.
+`MCPToolProvider` turns an exception raised inside a tool into exit 1, except FastMCP's `ValidationError` (exit 3). A provider of your own can return the other codes.
+`engine_cli` does not use this table: errors exit 1, usage errors 2.
 
-## Protocol and measurement
+### Retries
 
-The supported FastMCP version is pinned in [pyproject.toml](../pyproject.toml). Use the adapter manifest and lockfile to determine its installed version, and check [protocol tests](../tests/mcp) for negotiated behavior rather than inferring it from an upstream roadmap. The in-process tests cover modern discovery, earlier handshake clients, typed outputs, progress, cache metadata and resource links.
+- `--follow` takes an interval such as `10s` or `2m`, clamped to 0 to 3600 s. `--max-polls` bounds the run. Nothing is retried by default. `FollowPolicy.max_retries` retries only a generic failure (exit 1).
+- A `--follow` run ends when the reply text is JSON with `status` `done`, `complete` or `finished` (`FollowPolicy.is_done`), at `--max-polls`, on a failed poll that is not retried, or on interrupt. Without `--max-polls` any other successful reply polls forever.
+- `BatchExecutor` stops at the first failure unless built with `on_error=OnError.CONTINUE`. `on_error=retry` runs the step a second time even if it writes.
+- A bad reference or a handler exception leaves `run()` as an exception. Earlier results are lost and `last_metrics` is not set.
+- `SendPipelineMixin` sends one command at a time. A reply with the wrong `id` closes the connection and raises. Cancelling `send` closes it too.
+- `TcpSession.call` reconnects once and resends, whatever the command does. Use it for reads only.
+- When `spec.protocol` is `"tcp"`, `--follow` opens a `TcpSession`. It does not call it; your tool reaches it with `get_active_session()`.
 
-In the compact profile, use `discover_tools` to find candidates and `tool_help(tool="…", full=true)` to retrieve a single descriptor as JSON text. Typed direct calls remain available in the full profile. [Code Mode tests](../tests/mcp/test_code_mode.py) validate a direct result against its output schema, pass that result to a second tool and ensure a failed first call stops the chain.
+### Guarding the connection
 
-Compare the cost of discovery and a selected descriptor independently of the cost of completing a task. For task-level comparisons, keep the host and model fixed, account for all input and output tokens including failed attempts, and verify engineering results with an independent fixture. Missing usage or zero successes leaves cost per success unknown.
+- `CircuitBreaker` is optional (`MCPToolProvider(circuit_breaker=...)`). By default it opens after 3 failures and tries again after 15 s.
+- `HeartbeatMixin` pings every 15 s by default. It closes the connection after three ping timeouts in a row or any other ping error. While disconnected it marks the bridge failed after 30 s, with a hard deadline of 150 s. The bridge resets those two timers.
+- A post hook or a `degrade` step that raises is skipped. A hook is logged. `BIOME_MCP_DEGRADE_DISABLED=1` lets `degrade` raise.
 
-### Historical adapter measurements
+## Wire and discovery formats
 
-The December 4, 2026 audit recorded complete stdio JSON-RPC responses using `o200k_base`. The gates were four compact tools and at least 95% fewer listing tokens. The live trees came from Cocos Creator 3.8.8 and libGDX 1.14.2.
+- Frame: 4-byte big-endian length, then 1 to 10,000,000 bytes (`transport/framing.py`).
+- Command: `{"id", "cmd", "args", "op_id"}`. The reply repeats `id`. `CommandLedger` keeps an `op_id` for 300 s.
+- Lockfile: `server-<port>-<pid>.lock`. Port file: `<port>.port`, with the PID and an optional project path.
+- `ConnectionResolver.resolve`, which the adapter calls, tries in order: port flag, `BIOME_<APP>_PORT` (or an alias), `cli-config.json`, port file (longest project match, else newest), lockfile, default port.
 
-| Adapter | Full → compact catalog | Catalog reduction | Full JSON → compact tree |
-|---|---:|---:|---:|
-| Cocos | 15,136 → 555 | 96.3% | 760 → 300 |
-| libGDX | 17,465 → 556 | 96.8% | 434 → 121 |
+`BIOME_MCP_METRICS_SINK` names a JSONL file for `MetricsCollector` events.
 
-After adding `tool_help(full=true)`, compact listings measured 568 and 569 tokens, and the on-demand tree descriptors measured 265 and 367 tokens respectively. The audit checks parity with the full catalog. Run the [live audit](../tests/README.live-engine-efficiency.md) for your version rather than treating those historical counts as fixed.
+## Extension points
 
-In one fully measured December 2026 paired playtest with Codex CLI 0.173.0 arm64 and `gpt-6.2-sol`, both tasks (listing direct children and verifying a rename) passed in both profiles. The average was 130,278.5 tokens per success in the full profile and 96,964 in the compact profile. Two earlier series each had a missing usage record, so aggregate cost across all three is unknown.
+| To | Use |
+|---|---|
+| Add a tool | `@server.tool` on any FastMCP server |
+| Change tool schemas | `schema_hooks=` or `apply_schema_hooks`, hooks in `mcp/compose.py` |
+| Use a different tool source in the CLI | The `ToolProvider` protocol |
+| Add or replace a subcommand in one adapter | `BiomeCLI.add` |
+| Add a built-in `BiomeCLI` subcommand | A handler in `cli/handlers.py`, its export in `cli/generic.py`, `_register_builtins` (`cli/app.py`), `BUILTIN_DESCS` and `BUILTIN_USAGE` (`cli/_constants.py`) |
+| Add an error code | `errors.py`, `dsl/models/error-code.data-contract`, `EXIT_MAP` (`cli/_constants.py`), `MCPToolProvider._cb_fail` |
+| Ship an adapter CLI | `engine_cli(create_server, bridge_type, catalog, batch_skill=)`. `create_server(bridge=None, compact=...)` returns an `AgentMCP`. `bridge_type()` has async `probe_status()` and `disconnect()`; `doctor` succeeds when `state` is `"Up"` |
+| Change completion or output of `--follow` | `FollowPolicy` |
+| Run batches | `BatchExecutor(handler, on_error=, on_progress=)`, `RequestProgressReporter` |
+| Check a call first | A `GuardProvider`, run with `run_guards` |
+| Rewrite CLI output for one tool | `register_post` |
+| Publish the batch guide | `register_skills(server, batch=, namespace_provider=)` |
+| Describe your application | `AppProfile` |
+| Build an editor bridge | `SendPipelineMixin` and `HeartbeatMixin`; their docstrings list what to set. `HeartbeatMixin` also calls `close()`, which its docstring omits. With both, `_reconnect` needs an optional `fire_callbacks` argument |
+| Count requests | `server.add_middleware(ToolMetrics(collector))` |
 
-### Measure in your adapter
+## What belongs where
 
-[ToolMetrics](../src/biome_mcp/mcp/metrics.py) records tools/list and tools/call counts, errors, cancellations and latency. It does not label with arguments or tool names. Do not double-count native dispatch from a wrapper as another MCP request. [BatchMetrics](../src/biome_mcp/batch/executor.py) estimates request savings from executed steps rather than planned ones. For tree benchmarks, record the scene, depth, scope, limit, field selection and continuation behavior. The [audit guide](../tests/README.live-engine-efficiency.md) documents one repeatable setup.
+- Here: dispatch, compact discovery, batch, CLI and transport parts that any adapter can use.
+- Shared editor rules: [biome-game-engine-core-mcp](https://github.com/german-krasnikov/biome-game-engine-core-mcp), package `biome-editor-core`.
+- Native access, launch commands and permissions: the adapter.
 
-## Token Efficiency
+Adapters do not all take this library the same way. Check the adapter's `server/pyproject.toml`.
 
-Strategies for minimising LLM token consumption across MCP tool calls.
-
-### Batch commands with result references
-
-The Batch DSL (`batch/`) lets agents pack multiple tool calls in a single text block:
-```
-info: get_info
-use_info target=$info.name count=$info.id
-```
-Variable refs (`$step_id.field`) chain results without LLM round-trips.
-
-### Compact catalog in system prompt (progressive discovery)
-
-`await generate_system_prompt(mcp)` (`mcp/catalog.py`) returns `# Tools` (grouped catalog
-`ns: tool(p1,p2) | ...`, capped at `max_catalog_chars=800`) with optional batch and
-`# Namespaces` hints. Tool schemas stay on the server side.
-In the compact engine profile, `discover_tools` searches names, categories and summaries,
-`tool_help` describes one signature. Pass `{"tool":"get_scene_tree","full":true}` to read
-the selected MCP descriptor, including its input schema and any declared output schema.
-`read_game_tool` and `edit_game_tool` dispatch to the typed handler.
-
-For programmatic composition, start the adapter with `serve --profile full`. Install
-`fastmcp[code-mode]==4.2.6` in the client environment and wrap the configured
-FastMCP `Client` in `fastmcp.experimental.client.code_mode.CodeModeClient`. In its
-`execute` script, `await call_tool(...)` returns the unwrapped structured value.
-For example, the following script consumes the typed records fixture and returns one value
-to the host. [Executable integration test](../tests/mcp/test_code_mode.py)
-
-```python
-rows = (await call_tool("records", {"collection": "scores"}))["rows"]
-best = rows[0]
-for row in rows:
-    if row["score"] > best["score"]:
-        best = row
-return (await call_tool("details", {"key": best["key"]}))["value"]
-```
-
-The ordinary Biome server installation serves both clients.
-The stdio catalog measurements apply to the compact four-tool profile.
-
-### Cursor pagination (PageSpec / PageResult)
-
-`models/pagination.py`: `PageSpec(limit=50, cursor=None)` decodes an opaque base64 offset cursor.
-`PageResult.from_slice(items, offset, limit, total)` returns `items`, `total`, `next_cursor`, `has_more`.
-Adapters can use this model when the underlying collection supports offset-based paging.
-
-### SchemaGuard (fail fast on bad args)
-
-`guards.py`: `SchemaGuard` checks args against `descriptor.params` (missing required, primitive type).
-On violation it returns `DENY` with `INVALID_ARGUMENTS: ...` and an `elicit_prompt` showing the required signature.
-An adapter can install this guard before a call reaches the application.
-
-### CompactMCP schema hooks (truncate_descriptions)
-
-`CompactMCP` applies `SchemaHook` callables to every registered tool schema:
-- `strip_titles` — removes redundant `title` keys from JSON Schema properties
-- `forbid_extra_properties` — tightens schema, reduces LLM hallucinated args
-- `inject_descriptions` / `inject_extras` — adds only needed metadata
-Adapters can stack a `truncate_descriptions` hook to cap description length.
-
-### Conditional tool reads
-
-`read_game_tool(etag=True)` returns a validator for the selected representation.
-Send it back as `if_none_match`. The server reads current engine state before comparing.
-An ordinary read returns the full representation even after another client reads the same data.
-
-For direct `CompactMCP(etag_cache=True)` calls, the project-specific `_meta["dev.biome/etag"]`
-identifies a successful single-text result of an explicitly read-only tool without an output
-schema. Clients can echo the value in request `_meta["dev.biome/ifNoneMatch"]`.
-A match returns `not_modified etag=<tag>`. Writes always execute, and errors, media and
-structured results retain their original contract. This changes the earlier opt-in behavior,
-which suppressed repeated calls across clients before the handler ran.
-
-### gen_batch_examples() for LLM context injection
-
-`dsl/codegen.py`: `gen_batch_examples(tools)` generates compact batch DSL examples
-grouped by namespace with `$step_id.field` variable binding. A host can include examples when it explicitly selects the DSL guide.
-
-### BatchMetrics for KPI tracking
-
-`batch/executor.py`: `BatchMetrics` dataclass tracks per-batch execution KPIs:
-`total_steps`, `ok_steps`, `failed_steps`, `skipped_steps`, `retried_steps`.
-`round_trips_saved` property returns `max(0, ok_steps + failed_steps - 1)`.
-Access via `executor.last_metrics` after `run()`.
-
-### Skills and progress
-
-Cocos and libGDX package their own batch instructions with their Python wheel. The default CLI invocation starts the compact server; `serve --profile full` exposes the typed catalog. `skills` lists installed guides offline and `skills NAME` prints one. Clients with the Skills extension can discover and read the guide through FastMCP. Other clients can read `biome://skills/NAME` or request the `batch_guide` prompt. All three entry points use the same adapter instructions. `generate_system_prompt` includes a guide only when the caller passes `batch=`.
-
-`RequestProgressReporter(ctx.report_progress)` forwards inline batch step counts and status to the active FastMCP request. Durable jobs have a separate lifecycle in FastMCP's optional Tasks extension.
-
-### CommandResult.hint for error recovery
-
-`CommandResult.error("code", "msg", hint="try foo=bar")` — recovery instruction
-for the LLM. `SchemaGuard` returns `GuardResult.elicit_prompt` with a template containing the required arguments. It does not construct a `CommandResult`. The adapter can explicitly carry that template into the public error’s `hint`.
-
-### ResourceRef for engine-agnostic resource links
-
-`models/resource_ref.py`: `ResourceRef(uri, name, mime_type)` — engine-agnostic.
-Converted to `mcp_types.ResourceLink` at the MCP boundary in adapters.
-`CommandResult.resource_links` carries zero or more refs per result.
-
-## Best Practices for Consumers
-
-### Tool Design (for adapter developers)
-
-- **Naming:** Use explicit operation names and follow the adapter’s public-name contract. Group related tools by category for discovery.
-- **Params:** Mark only truly required inputs as `required=True`. Prefer typed enum values where supported.
-- **Results:** Plain text by default. Measure savings on the adapter fixture. Actionable error messages.
-- **Split read/write:** Separate tools compose in batch via `$ref`. Combined tools don't.
-- **blast_radius:** 0=single-object, 1=scope, 2+=project. Maps to ToolAnnotations.
-
-### Token Efficiency (for LLM agents)
-
-1. **Use batch DSL** for related commands that can run together. Savings depend on how many steps actually execute.
-2. **Use conditional reads** when the caller already holds a previous representation
-3. **Load the installed skill on demand** for adapter-specific examples
-4. **Stack schema hooks:** `strip_titles` + `forbid_extra_properties` + `truncate_descriptions(80)`
-5. **Use `on_error=skip`** for optional operations only when later steps can proceed without the result.
-6. **Use `PageSpec`** for large results — `limit=50` by default
-
-### Guard Chain Setup (recommended order)
-
-```python
-guards = [
-    SchemaGuard(),         # pre-validate args (fastest, catches most errors)
-    RequiresGuard(caps),   # check capabilities
-    ScopeGuard(namespaces),# restrict namespaces
-    # adapter-specific guards (play_mode, compile_errors, etc.)
-]
-result = await run_guards(guards, descriptor, args)
-```
-
-### Error Recovery Pattern
-
-```
-LLM calls tool → SchemaGuard DENY with hint → LLM reads hint → corrected call
-```
-For a descriptor named `rename_object` with required `target` and `name`, the adapter can propagate a template such as `rename_object target=<str> name=<str>`.
-Measure recovery with invalid-call rate and requests needed to complete the operation.
+- Unity, Cocos and libGDX pin a `biome-editor-core` commit, which pins a commit of this library. A change reaches them after both pins move.
+- Godot and Unreal declare `biome-mcp>=0.1.0` with a local path source.
