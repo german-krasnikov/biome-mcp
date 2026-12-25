@@ -2,10 +2,10 @@
 
 The root `biome.project` pins the Biome DSL revision and lists the Python
 decision, data model, and module surface targets. The manifest's `TOOLCHAIN`
-line selects the locally built compiler. CI checks the module surfaces and runs the Python suite on 3.11 and 3.12.
+line selects the compiler. CI checks the module surfaces and runs the Python suite on 3.11 and 3.12.
 
 From the biome-mcp repository root, clone or check out that revision in a
-separate directory, then build it with Node.js 22 or later. These commands
+separate directory and install its dependencies with Node.js 22 or later. These commands
 assume a sibling checkout named `biome-dsl` and Python 3.11 or later. A later
 checkout is accepted when the files that make up the tool, listed in the second
 command, equal the pinned revision.
@@ -15,9 +15,9 @@ toolchain=$(awk '$1 == "TOOLCHAIN" { print $2 }' biome.project)
 (cd ../biome-dsl/implementations/typescript && set -- packages scripts/architecture.layers scripts/build-biome.mjs \
   experiments/eval/diagnostics.biome package.json package-lock.json tsconfig.base.json constructs.lock &&
   git diff --quiet "$toolchain" -- "$@" && new=$(git status --porcelain --untracked-files=all -- "$@") && test -z "$new")
-(cd ../biome-dsl/implementations/typescript && npm ci && node scripts/build-biome.mjs)
-node ../biome-dsl/implementations/typescript/packages/biome/dist/biome.mjs generate --project .
-node ../biome-dsl/implementations/typescript/packages/biome/dist/biome.mjs generate --project . --check
+(cd ../biome-dsl/implementations/typescript && npm ci)
+node ../biome-dsl/implementations/typescript/packages/biome/src/bin.mjs generate --project .
+node ../biome-dsl/implementations/typescript/packages/biome/src/bin.mjs generate --project . --check
 ```
 
 The check compares the generated files byte for byte. Run it after editing a
@@ -37,7 +37,7 @@ from data validation are removed after the check.
 To run the runtime step independently, use the following command.
 
 ```sh
-node ../biome-dsl/implementations/typescript/packages/biome/dist/biome.mjs generate --check --project . runtime-dsl
+node ../biome-dsl/implementations/typescript/packages/biome/src/bin.mjs generate --check --project . runtime-dsl
 ```
 
 These declarations remain unchecked in the pinned toolchain's
